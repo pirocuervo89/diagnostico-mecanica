@@ -2501,19 +2501,6 @@ const chatRecomendados = $('#chatRecomendados');
 const chatForumRefs = $('#chatForumRefs');
 let chatBusy = false;
 
-// El taller de agentes solo aparece si la sesión es administradora. La cola y
-// el token del worker se validan en el servidor; esto es solo la pista visual.
-(async () => {
-  try {
-    const me = await api('/api/maya-agent/me');
-    if (!me?.admin) return;
-    const hint = document.getElementById('mayaAgentHint');
-    if (!hint) return;
-    hint.hidden = false;
-    hint.innerHTML = `<b>Taller de agentes</b> · eres administrador. Escribe <code>agente: ...</code> para ordenar un arreglo y <code>estado agentes</code> para ver la cola.`;
-  } catch { /* sin taller configurado */ }
-})();
-
 // -------------------------------------------------------------
 // CHAT: historial y acciones de mensaje
 // -------------------------------------------------------------

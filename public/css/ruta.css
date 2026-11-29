@@ -2759,7 +2759,9 @@ body.viendo-ruta .pwa-install { display: none !important; }
   width: 100%;
   height: 100%;
   z-index: 950;
-  background: #07111e;
+  background:
+    radial-gradient(circle at 72% 18%, rgba(56, 225, 255, .14), transparent 42%),
+    linear-gradient(180deg, #0a1a2a 0%, #07111e 58%, #04090f 100%);
   display: none;
   touch-action: manipulation;
 }
@@ -3340,6 +3342,11 @@ body.viendo-ruta .pwa-install { display: none !important; }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* Al navegar, debajo de la tarjeta de maniobra va el aviso de cámara. El
+   botón de cambiar destino se aparta para no taparlo. */
+.ruta-shell.ruta-3d-activo.ruta-navegando #rutaSalirNav {
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 194px);
+}
 
 @media (max-width: 430px) {
   .ruta-salir-nav { font-size: 12px; padding: 8px 12px; }
@@ -3572,6 +3579,31 @@ body.ruta-demo .ruta-shell::after {
    velocidad. Se deja justo encima del panel inferior, fuera del HUD. */
 .ruta-shell.ruta-3d-activo .ruta-fab-parar {
   bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+}
+/* El tema de día pintaba el stop de blanco y el icono quedaba ilegible.
+   En la escena 3D el botón mantiene el rojo de emergencia. */
+.ruta-shell.ruta-3d-activo #rutaParar:not([hidden]) {
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+  width: 56px !important;
+  height: 56px !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 50% !important;
+  background: linear-gradient(135deg, #ef4444, #991b1b) !important;
+  border: 2px solid rgba(255, 145, 150, .92) !important;
+  color: #fff !important;
+  font-size: 0 !important;
+  box-shadow: 0 8px 24px -8px rgba(239, 68, 68, .85), 0 0 0 4px rgba(239, 68, 68, .14) !important;
+}
+/* Cuadrado blanco dibujado con CSS: el emoji ⏹ cambiaba de color según el
+   sistema y desentonaba con el resto del HUD. */
+.ruta-shell.ruta-3d-activo #rutaParar:not([hidden])::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, .65);
 }
 
 /* El aviso de cookies tapaba el botón de iniciar la ruta en el móvil: en la

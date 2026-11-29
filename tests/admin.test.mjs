@@ -10,7 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 const PORT = 4127;
 const BASE = `http://127.0.0.1:${PORT}`;
-const AGENT_TOKEN = 'admin-panel-token-0123456789';
+const ADMIN_USER = 'jefe';
+const ADMIN_PASSWORD = 'claveSegura123';
 const TEST_DIR = mkdtempSync(path.join(os.tmpdir(), 'dym-admin-'));
 let server;
 let adminCookie = '';
@@ -51,14 +52,28 @@ before(async () => {
       NODE_ENV: 'test',
       AI_PROVIDER: '',
       AI_API_KEY: '',
+      GROQ_API_KEY: '',
+      ZAI_API_KEY: '',
+      OPENROUTER_API_KEY: '',
+      CLOUDFLARE_API_TOKEN: '',
+      CLOUDFLARE_ACCOUNT_ID: '',
+      MISTRAL_API_KEY: '',
+      CEREBRAS_API_KEY: '',
+      OPENAI_API_KEY: '',
       GEMINI_API_KEY: '',
+      POLLINATIONS_ENABLED: '0',
+      WEB_SEARCH_ENABLED: '0',
       YOUTUBE_API_KEY: '',
+      GOOGLE_SERVICE_ACCOUNT_JSON: '',
+      GA4_PROPERTY_ID: '',
+      ADMIN_USERNAME: ADMIN_USER,
+      ADMIN_PASSWORD,
       FORUM_DB_PATH: path.join(TEST_DIR, 'forum.sqlite'),
       FORUM_UPLOAD_DIR: path.join(TEST_DIR, 'uploads'),
       GARAGE_DB_PATH: path.join(TEST_DIR, 'garage.sqlite'),
       TUTORIAL_DB_PATH: path.join(TEST_DIR, 'tutorials.sqlite'),
-      MAYA_AGENT_DB_PATH: path.join(TEST_DIR, 'maya-agent.sqlite'),
-      MAYA_AGENT_TOKEN: AGENT_TOKEN
+      REPORT_ORDERS_PATH: path.join(TEST_DIR, 'orders.json'),
+      REPORT_CURRENCY: 'eur'
     },
     stdio: 'ignore'
   });
@@ -78,64 +93,22 @@ after(async () => {
   rmSync(TEST_DIR, { recursive: true, force: true });
 });
 
-test('el acceso de administrador está cerrado hasta crear la primera cuenta', async () => {
+test('el alta pública está cerrada y el admin se crea desde el entorno', async () => {
   const status = await request('/api/admin/status');
   assert.equal(status.status, 200);
-  assert.equal(status.body.users, 0);
-  assert.equal(status.body.admins, 0);
-  assert.equal(status.body.setupOpen, true);
-  assert.equal(status.body.admin, false);
-  assert.equal(status.body.user, null);
-  assert.equal(status.body.workerConfigured, true);
-  assert.equal(status.body.stats, null);
-});
-
-test('el alta exige contraseñas iguales y crea la única cuenta admin', async () => {
-  const mismatch = await request('/api/admin/setup', {
-    method: 'POST',
-    body: {
-      username: 'jefe',
-      displayName: 'Jefe del taller',
-      password: 'claveSegura123',
-      confirm: 'otraClave123'
-    }
-  });
-  assert.equal(mismatch.status, 400);
-
-  const tooShort = await request('/api/admin/setup', {
-    method: 'POST',
-    body: { username: 'jefe', displayName: 'Jefe', password: 'corta', confirm: 'corta' }
-  });
-  assert.equal(tooShort.status, 400);
-
-  const created = await request('/api/admin/setup', {
-    method: 'POST',
-    body: {
-      username: 'jefe',
-      displayName: 'Jefe del taller',
-      password: 'claveSegura123',
-      confirm: 'claveSegura123'
-    }
-  });
-  assert.equal(created.status, 201);
-  assert.equal(created.body.user.username, 'jefe');
-  assert.equal(created.body.user.role, 'admin');
-  assert.ok(created.cookie.startsWith('dym_forum_session='));
-  adminCookie = created.cookie;
-
-  const status = await request('/api/admin/status', { cookie: adminCookie });
   assert.equal(status.body.users, 1);
   assert.equal(status.body.admins, 1);
   assert.equal(status.body.setupOpen, false);
-  assert.equal(status.body.admin, true);
-  assert.equal(status.body.user.role, 'admin');
-  assert.equal(status.body.stats.pending, 0);
+  assert.equal(status.body.bootstrapConfigured, true);
+  assert.equal(status.body.admin, false);
+  assert.equal(status.body.user, null);
 
-  const second = await request('/api/admin/setup', {
+  const setup = await request('/api/admin/setup', {
     method: 'POST',
     body: { username: 'otro', password: 'claveSegura456', confirm: 'claveSegura456' }
   });
-  assert.equal(second.status, 409);
+  assert.equal(setup.status, 410);
+  assert.equal(setup.body.user, undefined);
 });
 
 test('el login del panel rechaza cuentas normales y contraseñas malas', async () => {
@@ -156,13 +129,13 @@ test('el login del panel rechaza cuentas normales y contraseñas malas', async (
 
   const wrong = await request('/api/admin/login', {
     method: 'POST',
-    body: { username: 'jefe', password: 'noEsLaClave' }
+    body: { username: ADMIN_USER, password: 'noEsLaClave' }
   });
   assert.equal(wrong.status, 401);
 
   const login = await request('/api/admin/login', {
     method: 'POST',
-    body: { username: 'jefe', password: 'claveSegura123' }
+    body: { username: ADMIN_USER, password: ADMIN_PASSWORD }
   });
   assert.equal(login.status, 200);
   assert.equal(login.body.user.role, 'admin');
@@ -173,30 +146,76 @@ test('el login del panel rechaza cuentas normales y contraseñas malas', async (
   assert.equal(nonAdminStatus.body.admin, false);
   assert.ok(nonAdminStatus.body.user);
   assert.equal(nonAdminStatus.body.user.role, 'user');
+
+  const adminStatus = await request('/api/admin/status', { cookie: adminCookie });
+  assert.equal(adminStatus.body.admin, true);
 });
 
-test('solo el admin del panel puede encolar y ver órdenes', async () => {
-  const anonymous = await request('/api/maya-agent/tasks', {
-    method: 'POST', body: { instruction: 'Arregla el aviso del modo 3D' }
+test('las métricas de negocio cuentan pedidos pagados y visitas locales', async () => {
+  const anonymous = await request('/api/admin/metrics');
+  assert.equal(anonymous.status, 401);
+
+  const denied = await request('/api/admin/metrics', { cookie: userCookie });
+  assert.equal(denied.status, 403);
+
+  // Una visita a la app debe entrar en el contador local, sin GA4 configurado.
+  await fetch(`${BASE}/`);
+
+  const metrics = await request('/api/admin/metrics', { cookie: adminCookie });
+  assert.equal(metrics.status, 200);
+  assert.equal(metrics.body.sales.count, 0);
+  assert.equal(metrics.body.sales.revenueCents, 0);
+  assert.equal(metrics.body.sales.currency, 'eur');
+  assert.equal(metrics.body.visits.source, 'local');
+  assert.ok(metrics.body.visits.total >= 1);
+  assert.ok(metrics.body.visits.days.some(day => day.count >= 1));
+});
+
+test('la cola de OpenCode ya no existe y Maya responde como chat', async () => {
+  const legacy = await request('/api/maya-agent/tasks', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { instruction: 'Arregla el aviso del modo 3D' }
+  });
+  assert.equal(legacy.status, 404);
+
+  const chat = await request('/api/chat', {
+    method: 'POST',
+    body: { message: 'agente: arregla el aviso del modo 3D' }
+  });
+  assert.equal(chat.status, 200);
+  assert.ok(chat.body.reply);
+  assert.equal(chat.body.agent_task, undefined);
+  assert.notEqual(chat.body.source, 'agent_queue');
+});
+
+test('Maya administradora responde como asistente general y exige admin', async () => {
+  const anonymous = await request('/api/admin/maya', {
+    method: 'POST',
+    body: { message: 'hola, ¿qué puedes hacer?' }
   });
   assert.equal(anonymous.status, 401);
 
-  const denied = await request('/api/maya-agent/tasks', {
-    method: 'POST', cookie: userCookie, body: { instruction: 'Arregla el aviso del modo 3D' }
+  const normal = await request('/api/admin/maya', {
+    method: 'POST',
+    cookie: userCookie,
+    body: { message: 'hola' }
   });
-  assert.equal(denied.status, 403);
+  assert.equal(normal.status, 403);
 
-  const created = await request('/api/maya-agent/tasks', {
-    method: 'POST', cookie: adminCookie, body: { instruction: 'Arregla el aviso del modo 3D' }
+  const response = await request('/api/admin/maya', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { message: 'hola, ¿qué puedes hacer?' }
   });
-  assert.equal(created.status, 201);
-  assert.equal(created.body.task.status, 'pending');
+  assert.equal(response.status, 200);
+  assert.equal(response.body.source, 'admin_local');
+  assert.ok(response.body.reply.length > 40);
+  assert.match(response.body.reply, /administrador|proyecto|asistente/i);
+  assert.doesNotMatch(response.body.reply, /P0299|sobrealimentación|qué notas/i);
+});
 
-  const status = await request('/api/admin/status', { cookie: adminCookie });
-  assert.equal(status.body.admin, true);
-  assert.equal(status.body.stats.pending, 1);
-  assert.ok(status.body.tasks.some(task => task.id === created.body.task.id));
-
+test('el administrador puede cerrar sesión y deja de ver el panel', async () => {
   const loggedOut = await request('/api/admin/logout', { method: 'POST', cookie: adminCookie });
   assert.equal(loggedOut.status, 200);
   const afterLogout = await request('/api/admin/status', { cookie: adminCookie });

@@ -280,6 +280,9 @@
 .cent-meta #centStatus { color: #cfe0f5; }
 .cent-meta #centStatus[data-tono="error"] { color: #ff9fb1; }
 .cent-meta #centStatus[data-tono="ok"] { color: #a7f3d0; }
+.cent-meta #centDeteccion { color: #9fb0c8; }
+.cent-meta #centDeteccion[data-tono="ok"] { color: #a7f3d0; }
+.cent-meta #centDeteccion[data-tono="aviso"] { color: #fcd34d; }
 .cent-quick {
   display: flex;
   flex-wrap: wrap;

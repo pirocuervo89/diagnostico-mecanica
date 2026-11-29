@@ -36,7 +36,6 @@ import {
   classifyMayaQuery, confidenceFor, sanitizeCitations, evidenceInstruction
 } from '../lib/maya_quality.js';
 import { listTutorials } from '../lib/tutorial_db.js';
-import { createAgentTask, listAgentTasks } from '../lib/maya_agent_db.js';
 import { scanVehicleDocument } from '../lib/document_scan.js';
 import { findEquivalents, sizeSummary, rimWidthRange, checkWheelFit } from '../lib/tyres.js';
 import { autodocUrlFor, autodocSearch, aliexpressUrlFor, temuUrlFor } from '../lib/tiendas.js';
@@ -46,20 +45,6 @@ import { getGA4Data } from '../lib/ga4_api.js';
 
 // Búsqueda insensible a mayúsculas y acentos.
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-// El taller de agentes solo acepta órdenes de la cuenta admin. La sesión es la
-// misma cookie del foro; el worker usa un token distinto que nunca llega al navegador.
-function adminFromRequest(req) {
-  try {
-    const raw = String(req.headers.cookie || '');
-    const part = raw.split(';').map(value => value.trim()).find(value => value.startsWith('dym_forum_session='));
-    if (!part) return null;
-    const user = userFromSession(decodeURIComponent(part.slice(part.indexOf('=') + 1)));
-    return user && !user.banned && user.role === 'admin' ? user : null;
-  } catch {
-    return null;
-  }
-}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
@@ -2645,37 +2630,6 @@ router.post('/chat', rateLimit({ windowMs: 60_000, max: 30 }), (req, res) => {
   }
   if (query.length > 4000) {
     return res.status(413).json({ error: 'La consulta es demasiado larga (máximo 4000 caracteres).' });
-  }
-
-  // Taller de agentes: una orden explícita («agente: ...») se encola; la web
-  // nunca ejecuta el comando. Solo la cuenta administradora puede usarlo.
-  const agentOrder = query.match(/^(?:agente|agentes|ordena a (?:los )?agentes|maya[, ]+agente)\s*:\s*([\s\S]+)$/i);
-  const agentStatus = /^(?:estado|como van)(?: de)?(?: los)? agentes$/i.test(query);
-  if (agentOrder || agentStatus) {
-    const admin = adminFromRequest(req);
-    if (!admin) return res.status(403).json({ error: 'Solo el administrador puede usar el taller de agentes.' });
-    if (agentStatus) {
-      const tasks = listAgentTasks(8);
-      const rows = tasks.map(task => `- **#${task.id}** · ${task.status} · ${task.instruction.slice(0, 90)}${task.commit ? ` · commit ${task.commit}` : ''}`);
-      return res.json({
-        reply: tasks.length ? `### Taller de agentes\n${rows.join('\n')}` : 'No hay órdenes en la cola.',
-        agent_tasks: tasks,
-        source: 'agent_queue',
-        ai_pending: false
-      });
-    }
-    try {
-      const task = createAgentTask(agentOrder[1], admin.id);
-      const ready = String(process.env.MAYA_AGENT_TOKEN || '').length >= 16;
-      return res.json({
-        reply: `Orden **#${task.id}** enviada al taller.\n\n${ready ? 'El worker local la recogerá, ejecutará OpenCode, pasará las pruebas y hará commit/push.' : '⚠️ Falta configurar MAYA_AGENT_TOKEN y arrancar el worker local; la orden queda en cola.'}\n\n_${task.instruction}_`,
-        agent_task: task,
-        source: 'agent_queue',
-        ai_pending: false
-      });
-    } catch (error) {
-      return res.status(error.status || 400).json({ error: error.message });
-    }
   }
 
   const { context, vehicleRecord } = resolveChatContext(query, rawContext);

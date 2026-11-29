@@ -24,7 +24,9 @@
     armarTexto: $('#centArmarTexto'),
     armarSub: $('#centArmarSub'),
     status: $('#centStatus'),
+    deteccion: $('#centDeteccion'),
     uso: $('#centUso'),
+    probar: $('#centProbar'),
     mantener: $('#centMantener'),
     avisos: $('#centAvisos'),
     sensibilidad: $('#centSensibilidad'),
@@ -85,6 +87,9 @@
   let audioTimer = 0;
   let audioBase = 0.008;
   let ultimoSonido = 0;
+  // Un pico de un solo frame suele ser un glitch de audio. Se exige que el
+  // sonido se mantenga un par de lecturas para grabarlo como evento real.
+  let audioRacha = 0;
   // El pitido y la vibración del propio centinela pueden colarse por el
   // micrófono y abrir otra grabación. Se ignora el audio unos segundos.
   let ignorarAudioHasta = 0;
@@ -96,10 +101,18 @@
   let motionLuma = null;
   let motionBloques = null;
   let motionRacha = 0;
+  // Acumulador de variación reciente para adaptar el umbral de movimiento a
+  // condiciones de luz cambiantes (atardecer, faros, sombras).
+  let acumuladoCambios = 0;
+  let ultimaMediaGlobal = null;
 
   let modeloCoco = null;
   let cargandoCoco = null;
   let ultimoCoco = 0;
+  // Si el modelo no carga (sin red, CDN caído) no se reintenta en cada evento:
+  // se espera un rato antes de volver a intentarlo y no se repite el aviso.
+  let cocoFallidoHasta = 0;
+  let avisoCocoSinRed = false;
 
   let grabador = null;
   let grabando = false;
@@ -172,6 +185,29 @@
     el.armar.setAttribute('aria-pressed', String(armado));
     el.armarTexto.textContent = armado ? 'Desarmar centinela' : 'Activar modo Centinela';
     el.armarSub.textContent = armado ? 'Cámara y micrófono activos' : 'Cámara y micrófono locales';
+    pintarDeteccion();
+  }
+
+  // Una sola línea con los detectores que están realmente en marcha. Así el
+  // usuario no cree que vigila personas cuando el modelo COCO no llegó a cargar.
+  function pintarDeteccion() {
+    if (!el.deteccion) return;
+    if (!armado) {
+      el.deteccion.textContent = 'Detección: esperando armado.';
+      el.deteccion.dataset.tono = '';
+      return;
+    }
+    const partes = ['Movimiento'];
+    if (audioTimer && audioAnalyser) partes.push('Sonido');
+    if (impactoAttached) partes.push('Impacto');
+    if (modeloCoco) partes.push('Personas y vehículos');
+    else if (cargandoCoco) partes.push('Objetos cargando…');
+    let texto = `Detección: ${partes.join(' · ')}`;
+    if (!modeloCoco && !cargandoCoco) {
+      texto += navigator.onLine === false ? ' · objetos sin conexión' : ' · objetos no disponibles';
+    }
+    el.deteccion.textContent = texto;
+    el.deteccion.dataset.tono = modeloCoco ? 'ok' : (navigator.onLine === false ? 'aviso' : '');
   }
 
   function leerConfig() {
@@ -394,7 +430,9 @@
   // ------------------------------------------------------------ cámara
   async function pedirStream() {
     // 20 fps son suficientes para un clip de vigilancia y reducen el trabajo
-    // del codificador y el consumo frente a 30 fps.
+    // del codificador y el consumo frente a 30 fps. Se usa un canvas reducido
+    // (MOTION_W×MOTION_H) para el análisis de movimiento, dejando la resolución
+    // completa solo para la grabación y la detección de objetos.
     const baseVideo = {
       facingMode: { ideal: 'environment' },
       width: { ideal: 640 },
@@ -418,6 +456,9 @@
     // clip: no se puede armar otra cámara en esa ventana.
     if (armado || armando || stream || grabador) return;
     armando = true;
+    // Un nuevo armado merece un intento limpio de cargar el detector.
+    cocoFallidoHasta = 0;
+    avisoCocoSinRed = false;
     const token = ++armarToken;
     if (!navigator.mediaDevices?.getUserMedia) {
       armando = false;
@@ -547,6 +588,8 @@
     motionBloques = new Float32Array(MOTION_COLS * MOTION_ROWS);
     prevLuma = null;
     motionRacha = 0;
+    acumuladoCambios = 0;
+    ultimaMediaGlobal = null;
     motionTimer = setInterval(analizarMovimiento, LIMITES.MOTION_MS);
   }
 
@@ -557,6 +600,8 @@
     motionLuma = null;
     motionBloques = null;
     motionRacha = 0;
+    acumuladoCambios = 0;
+    ultimaMediaGlobal = null;
     motionCtx = null;
     motionCanvas = null;
   }
@@ -585,7 +630,15 @@
       }
       prevLuma.set(luma);
       const mediaGlobal = total / (MOTION_W * MOTION_H);
-      const umbral = { baja: 26, media: 17, alta: 10 }[el.sensibilidad.value] || 17;
+      // Umbral adaptativo: usa la sensibilidad del usuario pero también un
+      // factor de seguridad basado en la variación histórica reciente.
+      const sensibilidad = el.sensibilidad.value;
+      const umbralBase = { baja: 26, media: 17, alta: 10 }[sensibilidad] || 17;
+      // Media suavizada de la variación global: si la escena cambia mucho de
+      // brillo entre frames, el umbral sube hasta un 40 % para no disparar con
+      // el ruido; en una escena estable baja y gana sensibilidad.
+      acumuladoCambios = acumuladoCambios * 0.95 + Math.abs(mediaGlobal - (ultimaMediaGlobal ?? mediaGlobal)) * 0.05;
+      const umbral = umbralBase * (0.8 + Math.min(0.6, acumuladoCambios / 30));
       let cambios = 0;
       for (let b = 0; b < bloques.length; b++) {
         const mediaBloque = bloques[b] / (MOTION_BX * MOTION_BY);
@@ -593,6 +646,8 @@
         // disparar el centinela; una silueta que entra en la escena, sí.
         if (mediaBloque - mediaGlobal > umbral) cambios++;
       }
+      // Acumular para ajuste futuro
+      ultimaMediaGlobal = mediaGlobal;
       // Dos frames seguidos evitan que un coche que pasa lejos, una mosca o
       // una racha de ruido abran una grabación de 15 segundos.
       if (cambios >= 2) {
@@ -629,7 +684,20 @@
   async function cargarCoco() {
     if (modeloCoco) return modeloCoco;
     if (cargandoCoco) return cargandoCoco;
+    if (Date.now() < cocoFallidoHasta) return null;
     cargandoCoco = (async () => {
+      // Sin red el modelo no puede descargarse: no se pierde tiempo ni datos
+      // intentando un CDN inaccesible. El movimiento y el audio siguen activos.
+      if (navigator.onLine === false) {
+        cocoFallidoHasta = Date.now() + 30000;
+        if (!avisoCocoSinRed) {
+          avisoCocoSinRed = true;
+          aviso('Sin conexión: detección de objetos no disponible. Movimiento y sonido siguen activos.', 'info', 7000);
+        }
+        return null;
+      }
+      avisoCocoSinRed = false;
+      aviso('Descargando detector de personas y vehículos…', 'info', 6000);
       try {
         if (typeof window.cocoSsd === 'undefined') {
           if (typeof window.tf === 'undefined') {
@@ -640,11 +708,15 @@
         if (typeof window.cocoSsd === 'undefined') throw new Error('COCO-SSD no disponible');
         modeloCoco = await window.cocoSsd.load();
         aviso('Detección de personas y vehículos activada.', 'ok', 3500);
+        return modeloCoco;
       } catch (_e) {
         aviso('Sin detección de objetos: el movimiento y el sonido siguen activos.', 'info', 7000);
         modeloCoco = null;
+        cocoFallidoHasta = Date.now() + 30000;
+        return null;
       } finally {
         cargandoCoco = null;
+        pintarDeteccion();
       }
     })();
     return cargandoCoco;
@@ -655,16 +727,27 @@
     const ahora = Date.now();
     if (ahora - ultimoCoco < LIMITES.COCO_MS) return;
     ultimoCoco = ahora;
+    const vw = el.video.videoWidth || 1;
+    const vh = el.video.videoHeight || 1;
     modeloCoco.detect(el.video).then(preds => {
       if (!armado) return;
+      // Se elige la detección más relevante (mayor área × confianza) en vez de
+      // la primera de la lista: una persona lejana no debe tapar un coche que
+      // ocupa media escena.
+      let mejor = null;
+      let mejorPeso = 0;
       for (const p of preds || []) {
-        if (!CLASES.has(p.class) || Number(p.score) < 0.52) continue;
+        if (!CLASES.has(p.class)) continue;
+        const score = Number(p.score) || 0;
+        if (score < 0.52) continue;
         const b = p.bbox || [];
-        const areaRel = (b[2] * b[3]) / ((el.video.videoWidth || 1) * (el.video.videoHeight || 1));
-        const sev = areaRel > 0.12 ? 'alta' : areaRel > 0.05 ? 'media' : 'baja';
-        dispararEvento(`${ETIQUETAS[p.class] || p.class} cerca`, sev);
-        break;
+        const areaRel = (b[2] * b[3]) / (vw * vh);
+        const peso = areaRel * score;
+        if (peso > mejorPeso) { mejorPeso = peso; mejor = { clase: p.class, areaRel, score }; }
       }
+      if (!mejor) return;
+      const sev = mejor.areaRel > 0.12 ? 'alta' : mejor.areaRel > 0.05 ? 'media' : 'baja';
+      dispararEvento(`${ETIQUETAS[mejor.clase] || mejor.clase} cerca`, sev);
     }).catch(() => {});
   }
 
@@ -699,9 +782,17 @@
       audioBase = audioBase * 0.98 + rms * 0.02;
       const ahora = Date.now();
       const umbral = Math.max(0.055, audioBase * 2.4);
-      if (rms > umbral && rms > 0.09 && ahora - ultimoSonido > 6000) {
-        ultimoSonido = ahora;
-        dispararEvento('Sonido fuerte', rms > 0.22 ? 'alta' : 'media');
+      if (rms > umbral && rms > 0.09) {
+        audioRacha += 1;
+        // Dos lecturas seguidas (~500 ms) confirman un sonido real sin perder
+        // una frenada o un golpe, que también duran más que un frame.
+        if (audioRacha >= 2 && ahora - ultimoSonido > 6000) {
+          audioRacha = 0;
+          ultimoSonido = ahora;
+          dispararEvento('Sonido fuerte', rms > 0.22 ? 'alta' : 'media');
+        }
+      } else {
+        audioRacha = 0;
       }
     } catch (_e) { /* analizador cerrado */ }
   }
@@ -714,6 +805,7 @@
     audioAnalyser = null;
     audioBuf = null;
     audioBase = 0.008;
+    audioRacha = 0;
     ignorarAudioHasta = 0;
   }
 
@@ -723,6 +815,7 @@
       if (impactoAttached) return;
       impactoAttached = true;
       window.addEventListener('devicemotion', alMoverDispositivo, { passive: true });
+      pintarDeteccion();
     };
     const pedir = window.DeviceMotionEvent?.requestPermission;
     if (typeof pedir === 'function') {
@@ -741,11 +834,17 @@
 
   function alMoverDispositivo(e) {
     if (!armado) return;
-    const a = e.accelerationIncludingGravity;
+    // Se prefiere la aceleración sin gravedad: mide el golpe real y no la
+    // inclinación del móvil sobre el salpicadero. Si el sensor no la da, se
+    // cae a la que incluye gravedad con un umbral más alto.
+    const lineal = e.acceleration;
+    const usarLineal = Boolean(lineal) && (lineal.x != null || lineal.y != null || lineal.z != null);
+    const a = usarLineal ? lineal : e.accelerationIncludingGravity;
     if (!a) return;
     const mag = Math.hypot(Number(a.x) || 0, Number(a.y) || 0, Number(a.z) || 0);
+    const umbral = usarLineal ? 12 : 18;
     const ahora = Date.now();
-    if (ultimaAcel != null && Math.abs(mag - ultimaAcel) > 18 && ahora - ultimoImpacto > 4000) {
+    if (ultimaAcel != null && Math.abs(mag - ultimaAcel) > umbral && ahora - ultimoImpacto > 4000) {
       ultimoImpacto = ahora;
       dispararEvento('Impacto o sacudida', 'alta');
     }
@@ -1030,6 +1129,13 @@
   // ------------------------------------------------------------ eventos de UI
   function configurarEventos() {
     el.armar.addEventListener('click', () => { if (armado || armando) desarmar(); else armar(); });
+    // Graba un clip de prueba para verificar cámara, audio y guardado sin tener
+    // que esperar a que el detector vea algo.
+    el.probar?.addEventListener('click', () => {
+      if (!armado) { aviso('Arma el centinela antes de probar la grabación.', 'aviso', 5000); return; }
+      if (grabando) { aviso('Ya hay una grabación en curso.', 'aviso', 4000); return; }
+      iniciarGrabacion('Prueba manual', 'baja');
+    });
     el.sensibilidad.addEventListener('change', guardarConfig);
     el.duracion.addEventListener('change', guardarConfig);
     el.audio.addEventListener('change', () => {
@@ -1130,7 +1236,9 @@
         estado: () => ({
           armado, grabando, clipInicio, clipFin, clipSeveridad, razones: [...clipRazones],
           modelo: Boolean(modeloCoco),
+          cargandoObjetos: Boolean(cargandoCoco),
           motionRacha,
+          variacion: Math.round(acumuladoCambios),
           tracks: stream ? stream.getTracks().filter(t => t.readyState === 'live').length : 0,
           menu: el.mostrarMenu ? el.mostrarMenu.checked : true
         })
@@ -1150,7 +1258,9 @@
     estado: () => ({
       armado, grabando, clipInicio, clipFin, clipSeveridad,
       razones: [...clipRazones], modelo: Boolean(modeloCoco),
+      cargandoObjetos: Boolean(cargandoCoco),
       motionRacha,
+      variacion: Math.round(acumuladoCambios),
       tracks: stream ? stream.getTracks().filter(t => t.readyState === 'live').length : 0
     })
   };

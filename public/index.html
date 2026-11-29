@@ -45,8 +45,8 @@
   <link rel="stylesheet" href="/css/aurora.css?v=20261119a">
   <link rel="stylesheet" href="/css/halo.css?v=20261120b">
   <link rel="stylesheet" href="/css/ruta.css?v=20261129a6">
-  <link rel="stylesheet" href="/css/admin.css?v=20261127a1">
-  <link rel="stylesheet" href="/css/centinela.css?v=20261125a1">
+  <link rel="stylesheet" href="/css/admin.css?v=20261129b1">
+  <link rel="stylesheet" href="/css/centinela.css?v=20261125a2">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261122c">
   <link rel="stylesheet" href="/css/movil-ligero.css?v=20261121a">
   <meta property="og:type" content="website">  <meta property="og:site_name" content="Diagnóstico y Mecánica">
@@ -2018,7 +2018,6 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <button type="submit" class="btn primary" aria-label="Enviar consulta"><svg class="ic"><use href="#i-send"></use></svg> Enviar</button>
       </form>
     </div>
-    <div id="mayaAgentHint" class="panel recommended-panel" hidden style="margin:12px 14px;padding:12px 14px;font-size:13px;line-height:1.5"></div>
     <div id="chatForumRefs"></div>
     <div id="chatRecomendados"></div>
   </section>
@@ -2271,9 +2270,11 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </button>
         <div class="cent-meta">
           <span id="centStatus" role="status" aria-live="polite">Desarmado. No se está grabando.</span>
+          <span id="centDeteccion">Detección: esperando armado.</span>
           <span id="centUso">Calculando almacenamiento…</span>
         </div>
         <div class="cent-quick">
+          <button id="centProbar" class="btn ghost" type="button">Probar grabación</button>
           <button id="centMantener" class="btn ghost" type="button">Mantener pantalla encendida</button>
           <button id="centAvisos" class="btn ghost" type="button">Activar avisos</button>
         </div>
@@ -2502,9 +2503,9 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
   <section id="view-admin" class="view admin-view">
     <div class="page-head admin-head">
       <div>
-        <span class="eyebrow"><i></i> TALLER DE AGENTES · ACCESO RESTRINGIDO</span>
+        <span class="eyebrow"><i></i> ADMINISTRACIÓN · ACCESO RESTRINGIDO</span>
         <h2>Administrador</h2>
-        <p class="lead">Desde aquí puedes entrar con la cuenta administradora y dar órdenes a los agentes. La web solo encola la orden; el worker de tu equipo es el que ejecuta, prueba y sube los cambios.</p>
+        <p class="lead">Entra con la cuenta administradora para ver ventas, visitas y hablar con Maya. No hay registro público ni ejecución de comandos desde la web.</p>
       </div>
       <span class="admin-lock-badge"><svg class="ic"><use href="#i-lock"></use></svg> Solo administrador</span>
     </div>
@@ -2514,7 +2515,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <span class="cap-ico"><svg class="ic"><use href="#i-shield"></use></svg></span>
         <div>
           <h3 id="adminGateTitle">Entrar como administrador</h3>
-          <p id="adminGateText" class="muted">Solo la cuenta administradora puede ver el taller y enviar órdenes a Maya.</p>
+          <p id="adminGateText" class="muted">Solo la cuenta administradora puede ver el negocio y hablar con Maya.</p>
         </div>
       </div>
 
@@ -2527,24 +2528,6 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </label>
         <input class="hp-field" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <button class="btn primary" type="submit"><svg class="ic"><use href="#i-shield"></use></svg> Entrar como administrador</button>
-      </form>
-
-      <form id="adminSetupForm" class="admin-form hidden" autocomplete="off">
-        <p class="admin-setup-note">Esta instalación todavía no tiene ninguna cuenta. La que crees aquí será la <b>única administradora</b> y también servirá para el foro.</p>
-        <label>Usuario
-          <input id="adminSetupUser" placeholder="3-24 letras o números" autocomplete="username" maxlength="24" required>
-        </label>
-        <label>Nombre visible
-          <input id="adminSetupName" placeholder="Cómo quieres aparecer" autocomplete="nickname" maxlength="60">
-        </label>
-        <label>Contraseña
-          <input id="adminSetupPass" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" minlength="8" maxlength="200" required>
-        </label>
-        <label>Repite la contraseña
-          <input id="adminSetupConfirm" type="password" placeholder="Otra vez" autocomplete="new-password" minlength="8" maxlength="200" required>
-        </label>
-        <input class="hp-field" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="btn primary" type="submit"><svg class="ic"><use href="#i-shield"></use></svg> Crear cuenta administradora</button>
       </form>
 
       <div id="adminNoAccess" class="admin-no-access hidden">
@@ -2566,36 +2549,42 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <button id="adminLogout" class="btn ghost sm" type="button"><svg class="ic"><use href="#i-close"></use></svg> Salir</button>
       </div>
 
-      <div id="adminStats" class="admin-stats" aria-live="polite"></div>
+      <div class="panel admin-business">
+        <div class="panel-head">
+          <div><span class="eyebrow"><i></i> NEGOCIO</span><h3>Ventas y visitas</h3></div>
+          <span id="adminMetricsSource" class="tag">Cargando…</span>
+        </div>
+        <div id="adminBusiness" class="admin-business-grid" aria-live="polite">
+          <p class="admin-empty">Cargando métricas…</p>
+        </div>
+      </div>
 
-      <div class="panel admin-order">
+      <div class="panel admin-maya">
         <div class="panel-head">
           <div>
-            <span class="eyebrow"><i></i> ÓRDENES A LOS AGENTES</span>
-            <h3>¿Qué hay que arreglar?</h3>
-            <p class="muted">Descríbelo como se lo dirías a Maya. El worker lo ejecutará en tu equipo, pasará las pruebas y hará commit y push.</p>
+            <span class="eyebrow"><i></i> MAYA · ASISTENTE</span>
+            <h3>Habla con Maya</h3>
+            <p class="muted">Pregúntale por el proyecto, las prioridades, una idea de mejora o el estado de la app. Para averías de coche, usa el Chat IA normal.</p>
           </div>
-          <span id="adminWorker" class="tag">Worker sin configurar</span>
-        </div>
-        <form id="adminOrderForm" class="admin-order-form">
-          <label class="sr-only" for="adminOrderText">Orden para los agentes</label>
-          <textarea id="adminOrderText" rows="4" maxlength="2000" placeholder="Ej.: El botón de cambiar destino tapa el aviso en 3D; arréglalo y pruébalo en móvil." required></textarea>
-          <div class="admin-order-actions">
-            <button class="btn primary" type="submit"><svg class="ic"><use href="#i-send"></use></svg> Enviar orden</button>
-            <button id="adminOpenMaya" class="btn ghost" type="button"><svg class="ic"><use href="#i-chat"></use></svg> Abrir Maya</button>
+          <div class="admin-maya-actions">
             <button id="adminRefresh" class="btn ghost sm" type="button"><svg class="ic"><use href="#i-refresh"></use></svg> Actualizar</button>
+            <button id="adminMayaClear" class="btn ghost sm" type="button">Limpiar</button>
           </div>
+        </div>
+        <div id="adminMayaChat" class="admin-maya-chat" role="log" aria-live="polite"></div>
+        <div class="admin-maya-quick" aria-label="Atajos de Maya">
+          <button type="button" data-maya-prompt="¿Cómo está el proyecto y qué conviene revisar?">Estado del proyecto</button>
+          <button type="button" data-maya-prompt="¿Qué podemos mejorar en la app?">Ideas de mejora</button>
+          <button type="button" data-maya-prompt="Revisa los últimos errores del proyecto">Revisar errores</button>
+        </div>
+        <form id="adminMayaForm" class="admin-maya-form">
+          <label class="sr-only" for="adminMayaInput">Mensaje para Maya</label>
+          <input id="adminMayaInput" placeholder="Pregúntale algo a Maya…" maxlength="4000" autocomplete="off" required>
+          <button class="btn primary" type="submit"><svg class="ic"><use href="#i-send"></use></svg> Enviar</button>
         </form>
-        <div id="adminOrderStatus" class="form-status" role="status" aria-live="polite"></div>
+        <div id="adminMayaStatus" class="form-status" role="status" aria-live="polite"></div>
       </div>
 
-      <div class="panel admin-tasks">
-        <div class="panel-head">
-          <div><span class="eyebrow"><i></i> COLA DEL TALLER</span><h3>Últimas órdenes</h3></div>
-          <span id="adminTaskCount" class="tag">0</span>
-        </div>
-        <div id="adminTaskList" class="admin-task-list"><p class="muted">Todavía no hay órdenes.</p></div>
-      </div>
     </div>
   </section>
 
@@ -2718,8 +2707,8 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/visual-glow.js?v=20261116c"></script>
 <script src="/js/tienda.js?v=20261121c"></script>
 <script src="/js/planes.js?v=20261113a"></script>
-<script src="/js/app.js?v=20261127a7"></script>
-<script src="/js/centinela.js?v=20261127a3"></script>
+<script src="/js/app.js?v=20261129b1"></script>
+<script src="/js/centinela.js?v=20261129a4"></script>
 <script src="/js/scroll-debug.js?v=20261111a" defer></script>
 <script src="/js/lighting.js?v=20261105b"></script>
 <script src="/js/tyres.js?v=20261106a"></script>
@@ -2727,8 +2716,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/scan.js?v=20261122a"></script>
 <script src="/js/garage.js?v=20261122b"></script>
 <script src="/js/testigos.js?v=20261120b"></script>
-<script src="/js/forum.js?v=20261124a1"></script>
-<script src="/js/admin.js?v=20261127a3"></script>
+<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261129b3"></script>
 <script>
 (function () {
   // Glow interactivo: sigue el cursor en tarjetas y paneles.
@@ -2798,7 +2786,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
     if ((location.hash || '').replace('#', '') === 'ruta') cargarRuta();
   })();
   </script>
-  <script src="/js/ruta.js?v=20261129a5"></script>
+  <script src="/js/ruta.js?v=20261129a8"></script>
   <script src="/js/maya-incidente.js?v=20261120c"></script>
 </body>
 </html>

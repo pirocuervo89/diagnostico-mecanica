@@ -1,13 +1,39 @@
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   userFromSession, loginUser, createSession, deleteSession,
-  registerUser, registrationState
+  registrationState, ensureEnvAdmin, envAdminConfigured, visitStats
 } from '../lib/forum_db.js';
-import { agentQueueStats, listAgentTasks } from '../lib/maya_agent_db.js';
+import { getGA4Data } from '../lib/ga4_api.js';
+import { callAI } from '../lib/ai_provider.js';
 
 const router = express.Router();
 const COOKIE = 'dym_forum_session';
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.join(__dirname, '..', '..', 'data');
+
+const ADMIN_MAYA_PROMPT = [
+  'Eres Maya, la asistente personal del administrador de Diagnóstico y Mecánica.',
+  'Estás en el modo administrador del panel, NO en el chat de diagnóstico de coches.',
+  'Habla en español, con claridad y sin markdown. No des causas de averías, códigos DTC, piezas ni instrucciones de taller; si la pregunta es sobre un coche, deriva al Chat IA normal.',
+  'Puedes ayudar a entender el estado del proyecto, priorizar mejoras, redactar avisos, preparar preguntas y explicar lo que muestra el panel.',
+  'No tienes acceso a la terminal, al repositorio, a los agentes ni a datos que no estén en el historial o en el panel. No inventes ventas, visitas, errores, métricas ni respuestas de agentes: si falta un dato, dilo y pide consultarlo.',
+  'No prometas ejecutar cambios ni comandos desde la web. Para cambios de código, indica que se pidan en una sesión de Freebuff/Codebuff.',
+  'Sé breve: como máximo cuatro párrafos cortos. Termina con una pregunta útil solo si hace falta.'
+].join('\n');
+
+function adminMayaFallback(reason = '') {
+  return [
+    'Estoy en modo administrador: no soy el chat de diagnóstico de coches.',
+    'Puedo ayudarte con el estado del proyecto, las prioridades, las métricas del panel, textos o ideas de mejora.',
+    reason
+      ? 'Ahora mismo no he podido consultar el proveedor de IA. Para respuestas abiertas, configura GROQ_API_KEY, ZAI_API_KEY u otro proveedor en el servidor.'
+      : 'Puedes preguntarme por lo que necesites del proyecto.'
+  ].join('\n\n');
+}
 
 function parseCookies(header = '') {
   const out = {};
@@ -47,7 +73,16 @@ function publicAdminUser(user) {
   };
 }
 
-// Límite sencillo por IP. El login y el alta son las dos únicas puertas.
+function requireAdmin(req, res, next) {
+  const user = currentUser(req);
+  if (!user) return res.status(401).json({ error: 'Inicia sesión con la cuenta de administrador.' });
+  if (user.banned) return res.status(403).json({ error: 'Esta cuenta está suspendida.' });
+  if (user.role !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede entrar aquí.' });
+  req.adminUser = user;
+  next();
+}
+
+// Límite sencillo por IP. El login es la única puerta pública.
 const attempts = new Map();
 function limited(name, max, windowMs) {
   return (req, res, next) => {
@@ -70,8 +105,69 @@ function limited(name, max, windowMs) {
   };
 }
 
-function workerConfigured() {
-  return String(process.env.MAYA_AGENT_TOKEN || '').length >= 16;
+function ordersPath() {
+  const custom = String(process.env.REPORT_ORDERS_PATH || '').trim();
+  return custom ? path.resolve(custom) : path.join(DATA_DIR, 'orders.json');
+}
+
+function paidOrders() {
+  try {
+    const orders = JSON.parse(fs.readFileSync(ordersPath(), 'utf8'));
+    return Array.isArray(orders) ? orders.filter(order => order && order.paid === true) : [];
+  } catch {
+    return [];
+  }
+}
+
+let metricsCache = { at: 0, data: null };
+
+async function loadMetrics() {
+  if (metricsCache.data && Date.now() - metricsCache.at < 60_000) return metricsCache.data;
+
+  const orders = paidOrders();
+  const revenueCents = orders.reduce((sum, order) => sum + (Number(order.amount) || 0), 0);
+  const currency = String(process.env.REPORT_CURRENCY || orders[0]?.currency || 'eur').toLowerCase();
+  const localVisits = visitStats(28);
+  let visits = {
+    source: 'local',
+    label: 'Contador local · últimos 28 días',
+    total: localVisits.total,
+    days: localVisits.days
+  };
+
+  // GA4 es más fiable si el usuario ya tiene credenciales. Si no, el contador
+  // local sigue funcionando y el panel no se queda vacío.
+  try {
+    const endDate = new Date().toISOString().slice(0, 10);
+    const startDate = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
+    const ga = await getGA4Data(startDate, endDate);
+    const row = ga?.ok && Array.isArray(ga.data?.rows) ? ga.data.rows[0] : null;
+    if (row) {
+      const values = row.metricValues || [];
+      visits = {
+        source: 'ga4',
+        label: 'Google Analytics 4 · últimos 28 días',
+        total: Number(values[0]?.value || 0),
+        sessions: Number(values[0]?.value || 0),
+        users: Number(values[1]?.value || 0),
+        pageViews: Number(values[2]?.value || 0)
+      };
+    }
+  } catch { /* el contador local es el respaldo */ }
+
+  const data = {
+    sales: {
+      count: orders.length,
+      revenueCents,
+      currency,
+      productName: String(process.env.REPORT_PRODUCT_NAME || 'Informe técnico PRO'),
+      lastSaleAt: orders.map(order => order.paidAt || order.createdAt).filter(Boolean).sort().at(-1) || null
+    },
+    visits,
+    updatedAt: new Date().toISOString()
+  };
+  metricsCache = { at: Date.now(), data };
+  return data;
 }
 
 router.get('/status', (req, res) => {
@@ -79,51 +175,39 @@ router.get('/status', (req, res) => {
   const admin = Boolean(user && !user.banned && user.role === 'admin');
   const state = registrationState();
   res.json({
-    ...state,
+    users: state.users,
+    admins: state.admins,
+    setupOpen: false,
+    bootstrapConfigured: envAdminConfigured(),
     user: publicAdminUser(user),
-    admin,
-    workerConfigured: workerConfigured(),
-    stats: admin ? agentQueueStats() : null,
-    tasks: admin ? listAgentTasks(8) : []
+    admin
   });
 });
 
-// Alta única: solo funciona mientras no exista ninguna cuenta. La primera
-// cuenta de la instalación es la administradora.
-router.post('/setup', limited('admin-setup', 4, 15 * 60 * 1000), (req, res) => {
-  try {
-    if (req.body?.website) return res.status(400).json({ error: 'Solicitud rechazada.' });
-    const state = registrationState();
-    if (!state.setupOpen) {
-      return res.status(409).json({ error: 'Ya existe una cuenta en esta instalación. Entra con la cuenta administradora.' });
-    }
-    const password = String(req.body?.password || '');
-    if (String(req.body?.confirm || '') !== password) {
-      return res.status(400).json({ error: 'Las dos contraseñas no coinciden.' });
-    }
-    const user = registerUser({
-      username: req.body?.username,
-      displayName: req.body?.displayName,
-      password
-    });
-    if (user.role !== 'admin') {
-      return res.status(409).json({ error: 'No se pudo crear la cuenta administradora. Actualiza la página y vuelve a intentarlo.' });
-    }
-    const session = createSession(user.id, {
-      ip: req.socket.remoteAddress,
-      userAgent: req.headers['user-agent']
-    });
-    sessionCookie(res, session.token, isSecureRequest(req));
-    res.status(201).json({ user: publicAdminUser(user), expiresAt: session.expiresAt });
-  } catch (error) {
-    res.status(error.status || 400).json({ error: error.message });
-  }
+// El alta pública está cerrada. Se mantiene esta respuesta para que una pestaña
+// antigua no reciba un 404 confuso: la cuenta se configura en el servidor.
+router.post('/setup', limited('admin-setup', 4, 15 * 60 * 1000), (_req, res) => {
+  res.status(410).json({
+    error: 'El registro público de administradores está cerrado. Configura ADMIN_USERNAME y ADMIN_PASSWORD en el servidor.'
+  });
 });
 
 router.post('/login', limited('admin-login', 10, 5 * 60 * 1000), (req, res) => {
   try {
     if (req.body?.website) return res.status(400).json({ error: 'Solicitud rechazada.' });
-    const user = loginUser({ username: req.body?.username, password: req.body?.password });
+    let user;
+    try {
+      user = loginUser({ username: req.body?.username, password: req.body?.password });
+    } catch (error) {
+      // Si las variables de entorno están puestas, el primer login también
+      // puede crear la cuenta aunque el arranque no la haya creado todavía.
+      if (envAdminConfigured()) {
+        ensureEnvAdmin();
+        user = loginUser({ username: req.body?.username, password: req.body?.password });
+      } else {
+        throw error;
+      }
+    }
     if (user.banned) {
       return res.status(403).json({ error: 'Esta cuenta está suspendida temporalmente.' });
     }
@@ -146,6 +230,61 @@ router.post('/logout', (req, res) => {
   deleteSession(raw);
   clearSessionCookie(res, isSecureRequest(req));
   res.json({ ok: true });
+});
+
+router.get('/metrics', requireAdmin, async (_req, res) => {
+  try {
+    res.json(await loadMetrics());
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'No se pudieron cargar las métricas.' });
+  }
+});
+
+// Chat propio del administrador. No reutiliza /api/chat porque ese endpoint
+// responde como asistente de coches; aquí Maya habla del proyecto y del panel.
+router.post('/maya', requireAdmin, limited('admin-maya', 30, 60_000), async (req, res) => {
+  const message = String(req.body?.message || '').trim();
+  if (!message) return res.status(400).json({ error: 'Falta el mensaje.' });
+  if (message.length > 4000) return res.status(413).json({ error: 'El mensaje es demasiado largo (máximo 4000 caracteres).' });
+
+  const history = Array.isArray(req.body?.history)
+    ? req.body.history
+        .filter(item => item && (item.role === 'user' || item.role === 'assistant'))
+        .map(item => ({ role: item.role, text: String(item.text || '').trim().slice(0, 800) }))
+        .filter(item => item.text)
+        .slice(-8)
+    : [];
+  const historyBlock = history.length
+    ? `\n\n### Historial reciente\n${history.map(item => `${item.role === 'user' ? 'Administrador' : 'Maya'}: ${item.text}`).join('\n')}`
+    : '';
+  const prompt = `${ADMIN_MAYA_PROMPT}${historyBlock}\n\n### Mensaje actual del administrador\n${message}`;
+
+  let ai = null;
+  try {
+    ai = await callAI(prompt, {
+      temperature: 0.4,
+      maxOutputTokens: 800,
+      timeoutMs: 20000,
+      deadlineMs: 22000
+    });
+  } catch (error) {
+    console.warn('[ADMIN MAYA] Error del proveedor:', error?.message || error);
+  }
+
+  if (!ai?.ok || !ai.text) {
+    return res.json({
+      reply: adminMayaFallback(ai?.reason || 'provider_error'),
+      source: 'admin_local',
+      ai_error: ai?.reason || 'provider_error'
+    });
+  }
+
+  return res.json({
+    reply: String(ai.text).replace(/\r/g, '').trim(),
+    source: 'admin_ai',
+    provider_label: ai.providerLabel || ai.provider || '',
+    model: ai.model || ''
+  });
 });
 
 export default router;

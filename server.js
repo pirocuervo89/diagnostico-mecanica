@@ -18,12 +18,31 @@ import affiliatesRouter from './src/routes/affiliates.js';
 import proteccionRouter from './src/routes/proteccion.js';
 import ttsRouter from './src/routes/tts.js';
 import rutaRouter from './src/routes/ruta.js';
-import mayaAgentRouter from './src/routes/maya_agent.js';
 import adminRouter from './src/routes/admin.js';
 import { startPriceSync } from './src/lib/price_sync.js';
 import { installShutdownBackup, backupStatus } from './src/lib/db_persist.js';
+import { ensureBootstrapAdmin, ensureEnvAdmin, recordVisit } from './src/lib/forum_db.js';
 
 dotenv.config();
+
+// La cuenta admin se crea/verifica desde el servidor, nunca desde un formulario
+// público. Si no hay variables y la base está vacía en producción, se genera
+// una contraseña aleatoria y se muestra una sola vez en el log de arranque.
+try {
+  const envAdmin = ensureEnvAdmin();
+  if (envAdmin) console.log(`[admin] cuenta administradora asegurada: ${envAdmin.username}`);
+  const bootstrap = ensureBootstrapAdmin();
+  if (bootstrap) {
+    console.warn('============================================================');
+    console.warn('[admin] No había administrador. Cuenta de arranque creada:');
+    console.warn(`[admin]   usuario: ${bootstrap.user.username}`);
+    console.warn(`[admin]   contraseña: ${bootstrap.password}`);
+    console.warn('[admin] Cámbiala definiendo ADMIN_USERNAME y ADMIN_PASSWORD en el servidor.');
+    console.warn('============================================================');
+  }
+} catch (error) {
+  console.error(`[admin] No se pudo preparar la cuenta administradora: ${error.message}`);
+}
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -65,6 +84,14 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
+// Contador de visitas agregado (sin IP): solo páginas, nunca API ni recursos.
+app.use((req, _res, next) => {
+  if (req.method === 'GET' && !req.path.startsWith('/api') && !/\.[a-z0-9]+$/i.test(req.path)) {
+    recordVisit();
+  }
+  next();
+});
+
 app.use((req, res, next) => {
   // Render termina el TLS en su proxy: se fuerza HTTPS también desde aquí.
   if (req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production') {
@@ -93,8 +120,6 @@ app.use('/api/proteccion', proteccionRouter);
 app.use('/api/tts', ttsRouter);
 // Mapa, GPS, navegación giro a giro y radares de OpenStreetMap.
 app.use('/api/ruta', rutaRouter);
-// Taller de agentes: solo admin encola; el worker local ejecuta con su token.
-app.use('/api/maya-agent', mayaAgentRouter);
 app.use('/api', apiRouter);
 app.use('/api/sintomas', sintomasRouter);
 // Páginas con URL propia para buscadores. Va antes del estático porque también

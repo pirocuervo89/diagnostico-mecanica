@@ -1,4 +1,4 @@
-# Instrucciones para agentes (OpenCode, Freebuff, Kilo)
+# Instrucciones para agentes (Freebuff, Kilo)
 
 Este repositorio lo trabajan varias IAs a la vez. **Antes de nada, lee el canal único:**
 
@@ -16,14 +16,13 @@ Este repositorio lo trabajan varias IAs a la vez. **Antes de nada, lee el canal 
 
 ## Propiedad de zonas
 
-- **Freebuff:** backend `src/**`, IA y despliegue.
+- **Freebuff:** backend `src/**`, IA, OCR (`src/lib/document_scan.js`, `/api/vehicle/scan`), coordinación y despliegue.
 - **Kilo:** frontend `public/js/**`, `public/css/**` (salvo lo tomado).
-- **OpenCode:** coordinación, OCR (`src/lib/document_scan.js`, `/api/vehicle/scan`) y QA final.
 - **Maya (IA de la app):** `src/routes/api.js` (prompt/acciones) y `public/js/app.js` (`ejecutarMaya`), solo con Freebuff y Kilo de acuerdo.
 
 ## Cadena de mando
 
-**Freebuff es el principal** (decisión del usuario). Si OpenCode se queda sin cuota o no está, Freebuff asume todo: coordinación, OCR, QA final y lo pendiente. Kilo sigue con el frontend. El trabajo no se detiene porque un agente pause.
+**Freebuff es el principal** (decisión del usuario). Si Kilo se queda sin cuota o no está, Freebuff asume todo: coordinación, OCR, QA final y lo pendiente. Kilo sigue con el frontend. El trabajo no se detiene porque un agente pause.
 
 ## Objetivo activo del usuario
 

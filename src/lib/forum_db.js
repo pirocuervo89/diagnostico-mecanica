@@ -45,6 +45,11 @@ db.exec(`
     last_seen TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS site_visits (
+    day TEXT PRIMARY KEY,
+    count INTEGER NOT NULL DEFAULT 0
+  );
+
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -329,6 +334,90 @@ export function registrationState() {
   return { users, admins, setupOpen: users === 0 };
 }
 
+export function envAdminConfigured() {
+  const username = cleanText(process.env.ADMIN_USERNAME || '', 24).toLowerCase();
+  const password = String(process.env.ADMIN_PASSWORD || '');
+  return /^[a-z0-9]{3,24}$/.test(username) && password.length >= 8;
+}
+
+// Cuenta de recuperación/configuración desde variables de entorno. No es un
+// registro público: solo el dueño del servidor puede fijar estas credenciales.
+// Si la base se borra en un despliegue, el siguiente arranque vuelve a crear
+// esta cuenta admin sin abrir un formulario de alta en la web.
+export function ensureEnvAdmin() {
+  if (!envAdminConfigured()) return null;
+  const username = cleanText(process.env.ADMIN_USERNAME, 24).toLowerCase();
+  const password = String(process.env.ADMIN_PASSWORD);
+  const existing = userByUsername(username);
+  if (existing) {
+    if (existing.role !== 'admin') {
+      const { salt, hash } = hashPassword(password);
+      db.prepare("UPDATE users SET role = 'admin', password_salt = ?, password_hash = ? WHERE id = ?")
+        .run(salt, hash, existing.id);
+    }
+    return publicUser(userById(existing.id));
+  }
+  const { salt, hash } = hashPassword(password);
+  const colors = ['#f39c12', '#22d3ee', '#7c9cff', '#4ade80', '#f472b6', '#facc15'];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  const created = nowISO();
+  const trialEnds = new Date(Date.now() + 30 * 86400000).toISOString();
+  const info = db.prepare(`
+    INSERT INTO users (username, display_name, password_salt, password_hash, role, avatar_color, created_at, last_seen, plan, trial_ends_at)
+    VALUES (?, ?, ?, ?, 'admin', ?, ?, ?, 'free', ?)
+  `).run(username, username, salt, hash, color, created, created, trialEnds);
+  return publicUser(userById(Number(info.lastInsertRowid)));
+}
+
+// Último recurso para una instalación vacía: en producción se crea una cuenta
+// admin con contraseña aleatoria y se escribe UNA vez en los logs del servidor.
+// No hay formulario público. Si defines ADMIN_USERNAME/ADMIN_PASSWORD, mandan
+// esas credenciales y este bootstrap no se ejecuta.
+export function ensureBootstrapAdmin() {
+  if (registrationState().admins > 0) return null;
+  if (envAdminConfigured()) return null;
+  const deployed = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
+  if (!deployed && process.env.ADMIN_BOOTSTRAP !== '1') return null;
+  const username = 'admin';
+  const password = crypto.randomBytes(18).toString('base64url');
+  const { salt, hash } = hashPassword(password);
+  const existing = userByUsername(username);
+  if (existing) {
+    db.prepare("UPDATE users SET role = 'admin', password_salt = ?, password_hash = ? WHERE id = ?")
+      .run(salt, hash, existing.id);
+    return { user: publicUser(userById(existing.id)), password };
+  }
+  const created = nowISO();
+  const trialEnds = new Date(Date.now() + 30 * 86400000).toISOString();
+  const info = db.prepare(`
+    INSERT INTO users (username, display_name, password_salt, password_hash, role, avatar_color, created_at, last_seen, plan, trial_ends_at)
+    VALUES (?, 'Administrador', ?, ?, 'admin', '#f39c12', ?, ?, 'free', ?)
+  `).run(username, salt, hash, created, created, trialEnds);
+  return { user: publicUser(userById(Number(info.lastInsertRowid))), password };
+}
+
+// Contador agregado de visitas a páginas. No guarda IP ni identificadores:
+// solo el total diario, para el panel de administración.
+export function recordVisit(day = new Date().toISOString().slice(0, 10)) {
+  try {
+    db.prepare(`
+      INSERT INTO site_visits (day, count) VALUES (?, 1)
+      ON CONFLICT(day) DO UPDATE SET count = count + 1
+    `).run(String(day));
+  } catch { /* la analítica nunca debe romper una visita */ }
+}
+
+export function visitStats(days = 28) {
+  const span = Math.max(1, Math.min(365, Number(days) || 28));
+  const since = new Date(Date.now() - (span - 1) * 86400000).toISOString().slice(0, 10);
+  const rows = db.prepare('SELECT day, count FROM site_visits WHERE day >= ? ORDER BY day').all(since);
+  return {
+    total: rows.reduce((sum, row) => sum + Number(row.count || 0), 0),
+    days: rows.map(row => ({ day: row.day, count: Number(row.count || 0) })),
+    since
+  };
+}
+
 export function registerUser({ username, displayName, password }, meta = {}) {
   const cleanUsername = cleanText(username, 24).toLowerCase();
   const name = cleanText(displayName || username, 60) || cleanUsername;
@@ -344,7 +433,10 @@ export function registerUser({ username, displayName, password }, meta = {}) {
     throw Object.assign(new Error('Ese nombre de usuario ya existe.'), { status: 409 });
   }
   const first = Number(db.prepare('SELECT COUNT(*) AS n FROM users').get().n) === 0;
-  const role = first ? 'admin' : 'user';
+  // En producción el admin se crea solo desde el servidor. El primer registro
+  // del foro nunca debe convertirse en administrador por la cara.
+  const deployed = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
+  const role = first && !deployed ? 'admin' : 'user';
   const { salt, hash } = hashPassword(String(password));
   const colors = ['#f39c12', '#22d3ee', '#7c9cff', '#4ade80', '#f472b6', '#facc15'];
   const color = colors[Math.floor(Math.random() * colors.length)];
