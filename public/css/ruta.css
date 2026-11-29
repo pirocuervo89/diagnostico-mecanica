@@ -3770,7 +3770,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 /* Horizontal bajo (móvil girado, 360-430 px de alto): la columna vertical
    de botones del mapa se salía de la pantalla y el botón ADAS quedaba
    inalcanzable. Se reparte en dos columnas que caben completas. */
-@media (orientation: landscape) and (max-height: 430px) {
+@media (orientation: landscape) and (max-height: 600px) {
   .view-gps-fullscreen .ruta-fab-gps,
   .ruta-fab-gps { left: 12px !important; right: auto !important; bottom: 16px !important; }
   .view-gps-fullscreen .ruta-fab-noche,
@@ -3793,12 +3793,15 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
      retrato y se apilaban unos sobre otros. Se ocultan y quedan solo los
      controles de conducción: GPS, tráfico, 3D, AR, parar y zoom. */
   .ruta-shell .ruta-hud > #rutaBrujula,
-  .ruta-shell .ruta-hud > #rutaVoz,
+  .ruta-shell:not(.ruta-ar-activo) .ruta-hud > #rutaVoz,
   .ruta-shell .ruta-hud > #rutaChat,
   .ruta-shell .ruta-hud > #rutaReportar,
   .ruta-shell .ruta-hud > #rutaDemo,
   .ruta-shell .ruta-hud > #rutaFull,
   .ruta-shell .ruta-hud > #rutaNoche { display: none !important; }
+  /* La columna de rotación se solapaba con tráfico en horizontal; la brújula
+     sigue permitiendo girar el mapa. */
+  .ruta-shell .ruta-hud > .ruta-rotacion-panel { display: none !important; }
   /* Con el panel de ruta abierto en horizontal, los controles flotantes
      caen encima del panel. Se ocultan hasta iniciar la navegación. */
   .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > .ruta-fab,
@@ -3808,7 +3811,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 
 /* En móvil vertical la columna de rotación se monta sobre el chat. La brújula
    ya permite girar el mapa, así que los tres botones manuales se ocultan. */
-@media (max-width: 600px) {
+@media (max-width: 700px) {
   .ruta-shell .ruta-hud > .ruta-rotacion-panel { display: none !important; }
 }
 

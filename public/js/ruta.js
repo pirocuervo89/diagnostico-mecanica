@@ -41,6 +41,8 @@
   let siguiendo = false;
   let ultimaPos = null;
   let ultimaVez = 0;
+  let ultimaPosFuente = ''; // 'real' | 'guardada' | 'demo'
+  let ultimaPosGuardadaTs = 0;
   let velocidad = 0;
   let rumbo = 0;
   let avisados = new Set();
@@ -580,6 +582,12 @@
   function alMover(pos, esRespaldo = false) {
     const { latitude: lat, longitude: lon, accuracy, speed, heading } = pos.coords;
     const ahora = Date.now();
+    // Solo un fix del GPS es posición real. La guardada y la demo tienen su
+    // propio origen para no calcular rutas desde un punto viejo o simulado.
+    if (!esRespaldo) {
+      ultimaPosFuente = 'real';
+      ultimaPosGuardadaTs = 0;
+    }
     const precision = Number.isFinite(accuracy) && accuracy > 0 ? accuracy : null;
     if (!esRespaldo) {
       ultimoFix = ahora;
@@ -708,16 +716,18 @@
   }
 
   function errorGps(err) {
-    // Si ya hay una posición, un error suelto del GPS (un túnel, el primer
-    // fix del arranque) no debe pedir permisos que ya están dados. Pero si
-    // estamos navegando, el conductor necesita saber que la señal se ha ido.
-    if (ultimaPos) {
+    // Si ya hay una posición real, un error suelto del GPS (un túnel, el
+    // primer fix) no debe pedir permisos que ya están dados. Si solo hay una
+    // posición guardada, el error sí importa: hay que pedir la ubicación actual.
+    if (ultimaPosFuente === 'real') {
       if (navegando && Date.now() - ultimoAvisoGps > 30000) {
         ultimoAvisoGps = Date.now();
         avisar('Sin señal GPS. Mantén la ruta marcada; sigo intentando conectar.', 'aviso', 10000);
       }
       return;
     }
+    if (Date.now() - ultimoAvisoGps < 30000) return;
+    ultimoAvisoGps = Date.now();
     if (err && err.code === 1) {
       navigator.permissions?.query?.({ name: 'geolocation' })
         .then(p => {
@@ -744,23 +754,33 @@
     // para el sondeo y manda el reloj normal.
     clearTimeout(temporizadorGps);
     temporizadorGps = setTimeout(() => {
-      if (ultimaPos || sondeoGps) return;
+      if (sondeoGps || ultimaPosFuente === 'real') return;
       // Sin señal (parking, túnel, interior) no se deja el mapa vacío: se pinta
       // la última posición conocida y se sigue intentando el GPS de verdad.
-      if (!ultimaPos) {
+      if (ultimaPosFuente !== 'guardada') {
         try {
           const guardada = JSON.parse(localStorage.getItem(CLAVE_POS) || 'null');
           if (guardada && Number.isFinite(guardada.lat) && Number.isFinite(guardada.lon)) {
+            ultimaPosFuente = 'guardada';
+            ultimaPosGuardadaTs = Number(guardada.ts) || 0;
             alMover({ coords: { latitude: guardada.lat, longitude: guardada.lon, accuracy: null, speed: null, heading: null } }, true);
-            avisar('Sin señal GPS: te muestro tu última posición conocida.', 'info', 7000);
+            const edad = ultimaPosGuardadaTs
+              ? Math.max(0, Math.round((Date.now() - ultimaPosGuardadaTs) / 60000))
+              : null;
+            avisar(edad !== null && edad > 5
+              ? `Sin señal GPS: uso tu última posición de hace ${edad} min. Activa la ubicación para la actual.`
+              : 'Sin señal GPS: te muestro tu última posición conocida.', 'info', 8000);
           }
         } catch (_e) { /* nada guardado */ }
       }
+      if (sondeoGps) return;
+      // El sondeo no se cancela por tener una posición guardada: solo un fix
+      // real de watchPosition/getCurrentPosition lo detiene.
       sondeoGps = setInterval(() => {
-        if (ultimaPos) { clearInterval(sondeoGps); sondeoGps = 0; return; }
+        if (ultimaPosFuente === 'real') { clearInterval(sondeoGps); sondeoGps = 0; return; }
         navigator.geolocation.getCurrentPosition(
-          alMover,
-          () => {},
+          (pos) => { alMover(pos); },
+          errorGps,
           { enableHighAccuracy: true, maximumAge: 500, timeout: 8000 }
         );
       }, 2000);
@@ -1016,12 +1036,27 @@
   // nada más abrir la vista, el GPS todavía no ha fijado y usar el centro del
   // mapa mandaba al usuario a una ruta de cientos de kilómetros.
   async function esperarPosicion(ms = 9000) {
-    if (ultimaPos) return ultimaPos;
+    const guardadaReciente = ultimaPosFuente === 'guardada' && ultimaPosGuardadaTs
+      && Date.now() - ultimaPosGuardadaTs < 5 * 60 * 1000;
+    if (ultimaPos && (ultimaPosFuente === 'real' || guardadaReciente)) return ultimaPos;
     if (!gpsIniciado) arrancarGps();
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
       await new Promise(r => setTimeout(r, 250));
-      if (ultimaPos) return ultimaPos;
+      if (ultimaPos && (ultimaPosFuente === 'real'
+        || (ultimaPosFuente === 'guardada' && ultimaPosGuardadaTs
+          && Date.now() - ultimaPosGuardadaTs < 5 * 60 * 1000))) return ultimaPos;
+    }
+    // Si no hay fix real y solo queda la posición guardada, se usa con aviso
+    // explícito en vez de hacerlo pasar por la ubicación actual.
+    if (ultimaPos && ultimaPosFuente === 'guardada') {
+      const edad = ultimaPosGuardadaTs
+        ? Math.round((Date.now() - ultimaPosGuardadaTs) / 60000)
+        : null;
+      avisar(edad !== null
+        ? `No llega el GPS. Uso tu última ubicación de hace ${edad} min; actívalo para la posición actual.`
+        : 'No llega el GPS. Uso tu última ubicación conocida.', 'aviso', 9000);
+      return ultimaPos;
     }
     return null;
   }
@@ -6406,6 +6441,7 @@
   let demoActiva = false;
   let demoTimer = null;
   let demoIdx = 0;
+  let posAntesDemo = null;
 
   function alternarDemo() {
     if (demoActiva) { detenerDemo(); return; }
@@ -6414,6 +6450,11 @@
       avisar('Para la demo, calcula primero una ruta.', 'aviso', 5000);
       return;
     }
+    posAntesDemo = {
+      pos: ultimaPos ? { ...ultimaPos } : null,
+      fuente: ultimaPosFuente,
+      ts: ultimaPosGuardadaTs
+    };
     demoActiva = true;
     demoIdx = 0;
     document.getElementById('rutaDemo')?.classList.add('activo');
@@ -6428,6 +6469,8 @@
       const [lat, lon] = rr.geometry[demoIdx];
       velocidad = 38 + (demoIdx % 34);
       ultimaPos = { lat, lon };
+      ultimaPosFuente = 'demo';
+      ultimaPosGuardadaTs = 0;
       ultimaVez = Date.now();
       if (!yo && mapa) {
         yo = L.marker([lat, lon], { icon: iconoYo(), zIndexOffset: 500 }).addTo(mapa);
@@ -6450,11 +6493,29 @@
   }
 
   function detenerDemo() {
+    const estabaNavegando = navegando;
     demoActiva = false;
     if (demoTimer) clearInterval(demoTimer);
     demoTimer = null;
     document.getElementById('rutaDemo')?.classList.remove('activo');
     document.body.classList.remove('ruta-demo');
+    velocidad = 0;
+    // La demo no debe dejar el coche clavado en un punto simulado ni dejar
+    // la navegación activa con una posición falsa.
+    if (posAntesDemo) {
+      ultimaPos = posAntesDemo.pos;
+      ultimaPosFuente = posAntesDemo.fuente || '';
+      ultimaPosGuardadaTs = posAntesDemo.ts || 0;
+      ultimaVez = ultimaPos ? Date.now() : 0;
+      if (ultimaPos && yo) yo.setLatLng([ultimaPos.lat, ultimaPos.lon]);
+    } else {
+      ultimaPos = null;
+      ultimaPosFuente = '';
+      ultimaPosGuardadaTs = 0;
+      ultimaVez = 0;
+    }
+    posAntesDemo = null;
+    if (estabaNavegando) alternarNavegacion(true);
     avisar('Modo demo detenido.', 'info', 3000);
   }
 
