@@ -3813,6 +3813,11 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
    ya permite girar el mapa, así que los tres botones manuales se ocultan. */
 @media (max-width: 700px) {
   .ruta-shell .ruta-hud > .ruta-rotacion-panel { display: none !important; }
+  /* En 392x753 el tráfico roza el panel y reportar/brújula se pisan entre
+     ellos. Con el panel de ruta abierto sobran; vuelven al navegar. */
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaTrafico,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaReportar,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaBrujula { display: none !important; }
 }
 
 /* ============================================================
