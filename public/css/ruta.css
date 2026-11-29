@@ -3847,7 +3847,9 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
      ellos. Con el panel de ruta abierto sobran; vuelven al navegar. */
   .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaTrafico,
   .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaReportar,
-  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaBrujula { display: none !important; }
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaBrujula,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #ruta3dToggle,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > #rutaArToggle { display: none !important; }
 }
 
 /* ============================================================
