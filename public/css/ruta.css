@@ -533,7 +533,9 @@ body.viendo-ruta .pwa-install { display: none !important; }
      para no tapar la ETA ni el botón de arrancar. Siguen disponibles al
      navegar y cuando no hay ruta. */
   .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) #rutaGps,
-  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) #rutaNoche { display: none !important; }
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) #rutaNoche,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) #rutaDemo,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) #rutaFull { display: none !important; }
 }
 .ruta-panel { scroll-margin-bottom: 96px; }
 
@@ -3787,6 +3789,27 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   .ruta-fab-chat { bottom: 224px !important; }
   .view-gps-fullscreen .ruta-fab-brujula,
   .ruta-fab-brujula { bottom: 290px !important; }
+  /* En horizontal los botones secundarios conservaban los `bottom` de
+     retrato y se apilaban unos sobre otros. Se ocultan y quedan solo los
+     controles de conducción: GPS, tráfico, 3D, AR, parar y zoom. */
+  .ruta-shell .ruta-hud > #rutaBrujula,
+  .ruta-shell .ruta-hud > #rutaVoz,
+  .ruta-shell .ruta-hud > #rutaChat,
+  .ruta-shell .ruta-hud > #rutaReportar,
+  .ruta-shell .ruta-hud > #rutaDemo,
+  .ruta-shell .ruta-hud > #rutaFull,
+  .ruta-shell .ruta-hud > #rutaNoche { display: none !important; }
+  /* Con el panel de ruta abierto en horizontal, los controles flotantes
+     caen encima del panel. Se ocultan hasta iniciar la navegación. */
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > .ruta-fab,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > .ruta-rotacion-panel,
+  .ruta-shell.ruta-con-ruta:not(.ruta-conduciendo) .ruta-hud > .ruta-zoom { display: none !important; }
+}
+
+/* En móvil vertical la columna de rotación se monta sobre el chat. La brújula
+   ya permite girar el mapa, así que los tres botones manuales se ocultan. */
+@media (max-width: 600px) {
+  .ruta-shell .ruta-hud > .ruta-rotacion-panel { display: none !important; }
 }
 
 /* ============================================================
