@@ -80,6 +80,7 @@
   const CLAVE_POS = 'dm_ruta_ultima';
   const CLAVE_RUMBO = 'dm_ruta_rumbo';
   const CLAVE_RECIENTES = 'dm_ruta_recientes';
+  const CLAVE_FAVORITOS = 'dm_ruta_favoritos';
   const CLAVE_RUTA = 'dm_ruta_activa';
 
   // ------------------------------------------------------------ utilidades
@@ -767,6 +768,23 @@
   }
 
   // ------------------------------------------------------------ búsqueda
+  const ETIQUETA_TIPO = { poi: 'Lugar', calle: 'Calle', ciudad: 'Ciudad', direccion: 'Dirección', parada: 'Parada', otro: '' };
+
+  function formatoDistancia(m) {
+    if (!Number.isFinite(m)) return '';
+    return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
+  }
+
+  let busquedaControl = null;
+
+  function mostrarErrorBusqueda(mensaje, q, reintentar) {
+    if (!elResultados) return;
+    elResultados.innerHTML = `<p class="ruta-vacio">${mensaje}</p>` +
+      (reintentar ? '<button type="button" class="ruta-reintentar" id="rutaReintentar">Reintentar</button>' : '');
+    elResultados.hidden = false;
+    if (reintentar) elResultados.querySelector('#rutaReintentar')?.addEventListener('click', () => buscar(q));
+  }
+
   function pintarResultados(lista) {
     if (!elResultados) return;
     if (!lista.length) {
@@ -774,11 +792,15 @@
       elResultados.hidden = false;
       return;
     }
-    elResultados.innerHTML = lista.map(r => `
-      <button type="button" class="ruta-result" data-lat="${r.lat}" data-lon="${r.lon}" data-nombre="${String(r.name || '').replace(/"/g, '&quot;')}">
+    elResultados.innerHTML = lista.map(r => {
+      const nombre = escaparRuta(r.name || 'Destino');
+      const detalle = [ETIQUETA_TIPO[r.kind] || '', formatoDistancia(r.distance)].filter(Boolean).join(' · ');
+      return `
+      <button type="button" class="ruta-result" data-lat="${r.lat}" data-lon="${r.lon}" data-nombre="${nombre}">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
-        <span><b>${r.name || 'Destino'}</b><small>${r.type || ''}</small></span>
-      </button>`).join('');
+        <span><b>${nombre}</b>${detalle ? `<small>${detalle}</small>` : ''}</span>
+      </button>`;
+    }).join('');
     elResultados.hidden = false;
   }
 
@@ -790,15 +812,68 @@
     const recientes = view.querySelector('#rutaRecientes');
     if (recientes) recientes.hidden = true;
     if (elAviso) elAviso.hidden = true;
+    // Una búsqueda nueva cancela la anterior para que sus resultados no
+    // lleguen tarde y pisen los de la consulta actual.
+    if (busquedaControl) busquedaControl.abort();
+    const control = new AbortController();
+    busquedaControl = control;
+    const pos = ultimaPos || (mapa ? { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng } : null);
+    const extra = pos ? `&lat=${pos.lat}&lon=${pos.lon}` : '';
+    const url = `/api/ruta/geocode?q=${encodeURIComponent(q)}${extra}`;
     elResultados.innerHTML = '<p class="ruta-vacio">Buscando…</p>';
+
+    const intentar = async () => {
+      const r = await fetch(url, { signal: control.signal });
+      if (!r.ok) {
+        const datos = await r.json().catch(() => ({}));
+        const err = new Error(datos.error || 'Error');
+        err.status = r.status;
+        throw err;
+      }
+      return r.json();
+    };
+
+    let datos = null;
+    let fallo = null;
     try {
-      const r = await fetch(`/api/ruta/geocode?q=${encodeURIComponent(q)}`);
-      const datos = await r.json();
-      if (!r.ok) throw new Error(datos.error || 'Error');
-      pintarResultados(datos.results || []);
-    } catch (_e) {
-      elResultados.innerHTML = '<p class="ruta-vacio">No se pudo buscar. Revisa la conexión.</p>';
+      datos = await intentar();
+    } catch (e) {
+      if (control.signal.aborted) return;
+      fallo = e;
+      const status = Number(e.status) || 0;
+      // Red caída o 5xx: un reintento corto. Un 429 espera y un 4xx de datos
+      // no se reintenta, porque repetirlo da el mismo error.
+      if (!status || status >= 500) {
+        if (status >= 500 || !status) {
+          elResultados.innerHTML = '<p class="ruta-vacio">El buscador no responde. Reintentando…</p>';
+        }
+        await new Promise(res => setTimeout(res, 400));
+        if (control.signal.aborted) return;
+        try {
+          datos = await intentar();
+          fallo = null;
+        } catch (e2) {
+          if (control.signal.aborted) return;
+          fallo = e2;
+        }
+      }
     }
+
+    if (busquedaControl === control) busquedaControl = null;
+    if (control.signal.aborted) return;
+    if (!fallo && datos) {
+      pintarResultados(datos.results || []);
+      return;
+    }
+    const status = Number(fallo?.status) || 0;
+    const respuestaRota = fallo?.name === 'SyntaxError';
+    const sinRed = (typeof navigator !== 'undefined' && navigator.onLine === false)
+      || (fallo && !status && fallo.name === 'TypeError');
+    let mensaje = 'No se pudo buscar. Inténtalo de nuevo.';
+    if (status === 429) mensaje = 'Demasiadas búsquedas; espera un momento.';
+    else if (sinRed) mensaje = 'Sin conexión. Revisa los datos móviles.';
+    else if (status >= 500 || respuestaRota) mensaje = 'El buscador no responde.';
+    mostrarErrorBusqueda(mensaje, q, true);
   }
 
   function escaparRuta(value = '') {
@@ -809,6 +884,24 @@
 
   function leerRecientes() {
     try { return JSON.parse(localStorage.getItem(CLAVE_RECIENTES) || '[]'); } catch (_e) { return []; }
+  }
+
+  function leerFavoritos() {
+    try { return JSON.parse(localStorage.getItem(CLAVE_FAVORITOS) || '[]'); } catch (_e) { return []; }
+  }
+
+  function esFavorito(lat, lon) {
+    return leerFavoritos().some(f => Math.abs(f.lat - lat) < 1e-4 && Math.abs(f.lon - lon) < 1e-4);
+  }
+
+  function alternarFavorito(nombre, lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+    const lista = leerFavoritos();
+    const i = lista.findIndex(f => Math.abs(f.lat - lat) < 1e-4 && Math.abs(f.lon - lon) < 1e-4);
+    if (i >= 0) lista.splice(i, 1);
+    else lista.unshift({ nombre: nombre || 'Destino', lat, lon, ts: Date.now() });
+    try { localStorage.setItem(CLAVE_FAVORITOS, JSON.stringify(lista.slice(0, 12))); } catch (_e) { /* sin espacio */ }
+    return i < 0;
   }
 
   // La ruta activa se guarda solo como destino, no como geometría: al volver
@@ -852,12 +945,17 @@
     if (navegando) { box.hidden = true; box.innerHTML = ''; return; }
     const lista = leerRecientes();
     const activa = leerRutaActiva();
-    if (!lista.length && !activa) { box.hidden = true; box.innerHTML = ''; return; }
+    const favoritos = leerFavoritos();
+    if (!lista.length && !activa && !favoritos.length) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     let html = '';
     if (activa) {
       html += '<span class="ruta-recientes-titulo">Ruta sin terminar</span>' +
         `<button type="button" class="ruta-reciente ruta-continuar" data-continuar="1">Continuar a ${escaparRuta(activa.nombre)}</button>`;
+    }
+    if (favoritos.length) {
+      html += '<span class="ruta-recientes-titulo">Favoritos</span>' +
+        favoritos.map(f => `<button type="button" class="ruta-reciente" data-lat="${f.lat}" data-lon="${f.lon}" data-nombre="${escaparRuta(f.nombre)}">★ ${escaparRuta(f.nombre)}</button>`).join('');
     }
     if (lista.length) {
       html += '<span class="ruta-recientes-titulo">Recientes</span>' +
@@ -958,6 +1056,12 @@
       const r = await fetch(`/api/ruta/route?from=${desde.lat},${desde.lon}&to=${lat},${lon}`);
       const datos = await r.json();
       if (!r.ok || !datos.route) throw new Error(datos.error || 'Sin ruta');
+      // OSRM engancha el destino a la carretera más cercana. Si ha tenido que
+      // moverlo mucho (un parque, el interior de un aeropuerto), se avisa.
+      const snapDestino = datos.snap?.[1];
+      if (snapDestino && snapDestino.distance > 150) {
+        avisar(`El destino está a ${metros(snapDestino.distance)} de la carretera; te dejo en el punto más cercano.`, 'aviso', 9000);
+      }
       alternativas = Array.isArray(datos.routes) && datos.routes.length ? datos.routes : [datos.route];
       limites = Array.isArray(datos.route.limits) ? datos.route.limits : [];
       seleccion = 0;
@@ -976,6 +1080,22 @@
       setTimeout(() => shell?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
     } catch (err) {
       elPanel.innerHTML = `<p class="ruta-error">${err.message || 'No se pudo calcular la ruta.'}</p>`;
+    }
+  }
+
+  async function compartirDestino() {
+    if (!destinoCoord) return;
+    const nombre = nombreDestino || 'Destino';
+    const url = `${location.origin}${location.pathname}?destino=${destinoCoord.lat},${destinoCoord.lon}&nombre=${encodeURIComponent(nombre)}#ruta`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Ruta', text: `Ruta a ${nombre}`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      avisar('Enlace copiado. Al abrirlo se calcula la ruta.', 'ok', 4000);
+    } catch (_e) {
+      avisar('No se pudo compartir el destino.', 'aviso', 4000);
     }
   }
 
@@ -1036,6 +1156,7 @@
     const aSiguiente = s && Number.isFinite(s.lat) && ultimaPos
       ? distancia(ultimaPos.lat, ultimaPos.lon, s.lat, s.lon)
       : s?.distance || 0;
+    const favorito = destinoCoord ? esFavorito(destinoCoord.lat, destinoCoord.lon) : false;
     const otras = alternativas.length > 1 ? `
       <div class="ruta-alternativas" role="group" aria-label="Rutas disponibles">
         ${alternativas.map((r, i) => `
@@ -1047,6 +1168,8 @@
       <div class="ruta-destino-linea">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>
         <b>${nombreDestino || 'Destino'}</b>
+        <button type="button" class="ruta-accion-destino" id="rutaFavorito" aria-label="${favorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}" title="${favorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${favorito ? '★' : '☆'}</button>
+        <button type="button" class="ruta-accion-destino" id="rutaCompartir" aria-label="Compartir destino" title="Compartir destino">⤴</button>
       </div>
       <div class="ruta-sheet">
         <div class="ruta-resumen">
@@ -1078,6 +1201,14 @@
         cargarAvisos();
       });
     });
+    elPanel.querySelector('#rutaFavorito')?.addEventListener('click', () => {
+      if (!destinoCoord) return;
+      const guardado = alternarFavorito(nombreDestino, destinoCoord.lat, destinoCoord.lon);
+      avisar(guardado ? 'Destino guardado en favoritos.' : 'Destino quitado de favoritos.', 'ok', 3000);
+      pintarPanel();
+      pintarRecientes();
+    });
+    elPanel.querySelector('#rutaCompartir')?.addEventListener('click', compartirDestino);
   }
 
   function alternarNavegacion(silencioso = false) {
@@ -6397,13 +6528,21 @@
   // Copiloto: destino dicho por voz -> se confirma antes de arrancar.
   let pendienteDestino = null;
   let esperandoSi = false;
+  let reintentosDictado = 0;
 
   async function prepararDestinoVoz(q) {
     const consulta = String(q || '').trim();
     if (consulta.length < 3) { avisar('¿A dónde quieres ir?', 'info', 5000); return; }
     try {
-      const r = await fetch(`/api/ruta/geocode?q=${encodeURIComponent(consulta)}`);
+      const pos = ultimaPos || (mapa ? { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng } : null);
+      const extra = pos ? `&lat=${pos.lat}&lon=${pos.lon}` : '';
+      const r = await fetch(`/api/ruta/geocode?q=${encodeURIComponent(consulta)}${extra}`);
       const datos = await r.json();
+      if (!r.ok) {
+        avisar('No pude buscar el destino ahora mismo.', 'aviso', 5000);
+        decir('No pude buscar el destino ahora mismo.');
+        return;
+      }
       const primero = datos?.results?.[0];
       if (!primero) {
         avisar('No encuentro ese sitio. ¿Puedes repetirlo?', 'aviso', 6000);
@@ -6412,8 +6551,12 @@
       }
       pendienteDestino = primero;
       esperandoSi = true;
+      reintentosDictado = 0;
       avisar(`He encontrado ${primero.name}. ¿Iniciamos la navegación?`, 'ok', 9000);
       decir(`He encontrado ${primero.name}. ¿Iniciamos la navegación?`);
+      // Si el micrófono se cerró mientras buscábamos, se rearma para que el
+      // «sí» no caiga en el vacío.
+      if (!reconocimiento) setTimeout(() => { if (esperandoSi && !reconocimiento) dictarDestino(true); }, 900);
     } catch (_e) {
       avisar('No pude buscar el destino ahora mismo.', 'aviso', 5000);
     }
@@ -6423,6 +6566,9 @@
     if (!pendienteDestino) return;
     const d = pendienteDestino;
     pendienteDestino = null;
+    esperandoSi = false;
+    reintentosDictado = 0;
+    try { reconocimiento?.stop(); } catch (_e) { /* ya parado */ }
     await fijarDestino(d.lat, d.lon, d.name);
     if (rutaActiva() && !navegando) alternarNavegacion();
     decir('Vamos allá.');
@@ -6446,12 +6592,14 @@
     return Boolean(s);
   }
 
-  function dictarDestino() {
+  function dictarDestino(rearme = false) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { avisar('Este navegador no permite dictar. Escribe el destino.', 'aviso', 6000); return; }
+    if (rearme !== true) reintentosDictado = 0;
     if (reconocimiento) { try { reconocimiento.stop(); } catch (_e) {} reconocimiento = null; }
     reconocimiento = new SR();
     reconocimiento.lang = 'es-ES';
+    reconocimiento.continuous = true;
     reconocimiento.interimResults = false;
     reconocimiento.maxAlternatives = 1;
     avisar('Te escucho… di el destino o «nos vamos».', 'info', 7000);
@@ -6463,13 +6611,15 @@
       // 1) Confirmación de destino pendiente.
       if (esperandoSi) {
         if (/(^|\b)(s[ií]|vale|dale|vamos|arranca|inicia|de acuerdo|ok|adelante)\b/i.test(t)) {
-          esperandoSi = false;
+          reintentosDictado = 0;
           await iniciarPendiente();
           return;
         }
         if (/(^|\b)(no|cancela|para|espera|d[eé]jalo)\b/i.test(t)) {
           esperandoSi = false;
+          reintentosDictado = 0;
           pendienteDestino = null;
+          try { reconocimiento?.stop(); } catch (_e) { /* ya parado */ }
           avisar('Vale, no iniciamos la ruta.', 'info', 4000);
           decir('Vale, no iniciamos la ruta.');
           return;
@@ -6499,8 +6649,16 @@
       elDestino.value = limpio || dicho;
       prepararDestinoVoz(limpio || dicho);
     };
-    reconocimiento.onerror = () => avisar('No te he oído. Prueba otra vez.', 'aviso', 5000);
-    reconocimiento.onend = () => { reconocimiento = null; };
+    reconocimiento.onerror = () => { if (!esperandoSi) avisar('No te he oído. Prueba otra vez.', 'aviso', 5000); };
+    reconocimiento.onend = () => {
+      reconocimiento = null;
+      // Chrome cierra el micrófono al primer silencio. Mientras haya una
+      // confirmación pendiente se vuelve a abrir para oír el «sí».
+      if (esperandoSi && reintentosDictado < 4) {
+        reintentosDictado += 1;
+        setTimeout(() => { if (esperandoSi && !reconocimiento) dictarDestino(true); }, 600);
+      }
+    };
     try { reconocimiento.start(); } catch (_e) { avisar('No se pudo abrir el micrófono.', 'aviso', 5000); }
   }
 
@@ -6685,7 +6843,7 @@
     });
   })();
 
-  elMicro?.addEventListener('click', dictarDestino);
+  elMicro?.addEventListener('click', () => dictarDestino());
   $('#rutaMas')?.addEventListener('click', () => mapa?.zoomIn());
   $('#rutaMenos')?.addEventListener('click', () => mapa?.zoomOut());
   elNoche?.addEventListener('click', () => aplicarTema(!noche));
@@ -6769,6 +6927,8 @@
   });
 
   // ------------------------------------------------------------ arranque
+  let destinoUrlHecho = false;
+
   function iniciarVista() {
     cuandoLeaflet(() => {
       initMapa();
@@ -6777,6 +6937,19 @@
       // visita: el reloj de posición sigue vivo mientras la app esté abierta.
       if (!gpsIniciado) arrancarGps();
       revisarOBD(true);
+      // Enlace compartido: ?destino=lat,lon&nombre=...#ruta
+      if (!destinoUrlHecho) {
+        destinoUrlHecho = true;
+        const params = new URLSearchParams(location.search);
+        const destinoUrl = params.get('destino');
+        if (destinoUrl) {
+          const [lat, lon] = destinoUrl.split(',').map(Number);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            const nombre = params.get('nombre') || 'Destino compartido';
+            setTimeout(() => fijarDestino(lat, lon, nombre), 600);
+          }
+        }
+      }
     });
   }
 
@@ -6813,8 +6986,11 @@
       if (q.length < 3) { elDestino?.focus(); return; }
       elDestino.value = q;
       try {
-        const r = await fetch(`/api/ruta/geocode?q=${encodeURIComponent(q)}`);
+        const pos = ultimaPos || (mapa ? { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng } : null);
+        const extra = pos ? `&lat=${pos.lat}&lon=${pos.lon}` : '';
+        const r = await fetch(`/api/ruta/geocode?q=${encodeURIComponent(q)}${extra}`);
         const datos = await r.json();
+        if (!r.ok) { avisar('No se pudo buscar ese destino. Revisa la conexión.', 'aviso', 6000); return; }
         const primero = (datos.results || [])[0];
         if (!primero) { avisar(`No encuentro «${q}». Prueba con la calle y la ciudad.`, 'aviso', 8000); return; }
         fijarDestino(primero.lat, primero.lon, primero.name || q);

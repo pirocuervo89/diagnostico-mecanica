@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { mapearGeocode } from '../lib/ruta_geo.js';
 
 // La sección «Ruta» usa datos libres de OpenStreetMap. Las peticiones salen
 // del servidor y no del móvil por dos motivos: Nominatim exige un User-Agent
@@ -60,8 +61,25 @@ async function pedirJson(url, ms = 9000) {
     headers: { 'User-Agent': UA, Accept: 'application/json' },
     signal: AbortSignal.timeout(ms)
   });
-  if (!r.ok) throw new Error(`upstream ${r.status}`);
+  if (!r.ok) {
+    const error = new Error(`upstream ${r.status}`);
+    error.status = r.status;
+    throw error;
+  }
   return r.json();
+}
+
+// Un 429 o un 5xx de Nominatim/OSRM suele ser pasajero. Se reintenta una vez
+// a los 400 ms; un 4xx de consulta no se repite porque daría lo mismo.
+async function pedirJsonReintento(url, ms = 12000) {
+  try {
+    return await pedirJson(url, ms);
+  } catch (error) {
+    const status = Number(error.status) || 0;
+    if (status && status !== 429 && status < 500) throw error;
+    await new Promise(listo => setTimeout(listo, 400));
+    return pedirJson(url, ms);
+  }
 }
 
 const num = (v, min, max) => {
@@ -158,42 +176,109 @@ router.get('/geocode', async (req, res) => {
   const q = String(req.query.q || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (q.length < 3) return res.status(400).json({ error: 'Escribe al menos 3 letras' });
 
-  const clave = `geo|${q.toLowerCase()}`;
+  // La posición del coche sesga los resultados: «Calle Libertad» no debe
+  // llevar a otra provincia solo porque Nominatim la ordene así.
+  const lat = num(req.query.lat, -90, 90);
+  const lon = num(req.query.lon, -180, 180);
+  const pos = lat !== null && lon !== null ? { lat, lon } : null;
+  const clave = `geo|${q.toLowerCase()}|${pos ? `${lat.toFixed(2)},${lon.toFixed(2)}` : 'sin'}`;
   const guardado = leer(clave);
   if (guardado) return res.json({ results: guardado, cached: true });
 
-  try {
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&accept-language=es&countrycodes=es&addressdetails=1&q=${encodeURIComponent(q)}`;
-    const datos = await pedirJson(url);
-    // Priorizar direcciones reales (calles, avenidas, plazas) sobre zonas residenciales.
-    const tipoPrioritario = ['house', 'street', 'road', 'avenue', 'plaza', 'building', 'residential', 'neighbourhood', 'suburb', 'city', 'town', 'village', 'hamlet'];
-    const results = (Array.isArray(datos) ? datos : [])
-      .map(item => {
-        const addr = item.address || {};
-        // Construir un nombre legible priorizando calle + número + ciudad.
-        const calle = addr.road || addr.street || addr.pedestrian || addr.path || addr.avenue || '';
-        const numero = addr.house_number || '';
-        const ciudad = addr.city || addr.town || addr.village || addr.municipality || addr.hamlet || '';
-        const cp = addr.postcode || '';
-        const nombre = [calle && numero ? `${calle}, ${numero}` : calle, ciudad, cp].filter(Boolean).join(', ').trim() || String(item.display_name || '').split(',').slice(0, 3).join(',').trim();
-        return {
-          name: nombre,
-          full: item.display_name,
-          lat: Number(item.lat),
-          lon: Number(item.lon),
-          type: item.type || item.category || '',
-          addr
-        };
-      })
-      .filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lon))
-      // Quitar zonas residenciales genéricas si hay dirección más específica.
-      .sort((a, b) => {
-        const aRes = a.addr?.house_number || a.addr?.road ? 0 : 1;
-        const bRes = b.addr?.house_number || b.addr?.road ? 0 : 1;
-        return aRes - bRes;
-      })
-      .slice(0, 6);
+  const consultar = async (texto, conPais) => {
+    let url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&accept-language=es&addressdetails=1&namedetails=1&dedupe=1${conPais ? '&countrycodes=es' : ''}&q=${encodeURIComponent(texto)}`;
+    if (pos) {
+      const d = 0.45;
+      url += `&viewbox=${(lon - d).toFixed(4)},${(lat + d).toFixed(4)},${(lon + d).toFixed(4)},${(lat - d).toFixed(4)}&bounded=0`;
+    }
+    return mapearGeocode(await pedirJsonReintento(url, 12000), q, pos);
+  };
 
+  // Photon es el respaldo cuando Nominatim limita o falla. Devuelve GeoJSON;
+  // se traduce al mismo formato que ya entiende mapearGeocode.
+  const consultarPhoton = async () => {
+    let url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lang=es&limit=10`;
+    if (pos) url += `&lat=${pos.lat}&lon=${pos.lon}`;
+    const datos = await pedirJsonReintento(url, 12000);
+    const items = (Array.isArray(datos?.features) ? datos.features : []).map(f => {
+      const p = f.properties || {};
+      const coords = f.geometry?.coordinates || [];
+      const calle = p.street || '';
+      const numero = p.housenumber || '';
+      return {
+        lat: coords[1],
+        lon: coords[0],
+        name: p.name || calle || p.city || '',
+        display_name: [p.name, calle && numero ? `${calle} ${numero}` : calle, p.city, p.state, p.country]
+          .filter(Boolean).join(', '),
+        type: p.osm_value || p.type || '',
+        category: p.osm_key || '',
+        address: {
+          road: calle,
+          house_number: numero,
+          city: p.city || p.district || '',
+          postcode: p.postcode || '',
+          country: p.country || ''
+        },
+        namedetails: { name: p.name || '' },
+        importance: Number(p.importance) || 0
+      };
+    }).filter(x => Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lon)));
+    return mapearGeocode(items, q, pos);
+  };
+
+  try {
+    let results = [];
+    let servicioOk = false;
+    try {
+      results = await consultar(q, true);
+      // Si en España no hay nada, se abre la búsqueda al resto del mundo.
+      if (!results.length) results = await consultar(q, false);
+      servicioOk = true;
+    } catch (_e) {
+      // Nominatim caído o limitado: se prueba el respaldo antes de rendirse.
+    }
+    // «Hospital La Paz» devuelve paradas de bus; el hospital real se llama
+    // «Hospital Universitario La Paz» y a veces «Ciudad Sanitaria La Paz».
+    // Si no ha aparecido ningún POI, se prueba esa variante oficial.
+    if (/\b(hospital|clinic[a]?|urgencias|ambulatorio)\b/i.test(q) && !results.some(r => r.kind === 'poi')) {
+      const resto = q.replace(/\b(hospital|clinic[a]?|urgencias|ambulatorio)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+      if (resto && !/universitario/i.test(resto)) {
+        try {
+          const ampliados = await consultar(`Hospital Universitario ${resto}`, true);
+          if (ampliados.length) {
+            results = results.concat(ampliados);
+            servicioOk = true;
+          }
+        } catch (_e) { /* se queda con los resultados base */ }
+      }
+    }
+    if (!results.length) {
+      try {
+        results = await consultarPhoton();
+        servicioOk = true;
+      } catch (_e) { /* sin respaldo disponible */ }
+    }
+    const vistos = new Set();
+    results = results
+      .filter(r => {
+        const clavePunto = `${r.lat.toFixed(5)},${r.lon.toFixed(5)}`;
+        if (vistos.has(clavePunto)) return false;
+        vistos.add(clavePunto);
+        return true;
+      })
+      .sort((a, b) => b.puntos - a.puntos)
+      .slice(0, 8)
+      .map(({ puntos, ...r }) => r);
+
+    if (!results.length && !servicioOk) {
+      return res.status(502).json({ error: 'No se pudo buscar el destino ahora mismo' });
+    }
+    if (!results.length) {
+      // Caché negativa corta: evita repetir la misma consulta sin resultado.
+      recordar(clave, 30 * 1000, []);
+      return res.json({ results: [] });
+    }
     recordar(clave, 60 * 60 * 1000, results);
     res.json({ results });
   } catch (_e) {
@@ -214,14 +299,22 @@ router.get('/route', async (req, res) => {
   // La caché guarda el objeto completo {route, routes}: al devolverlo había
   // que abrirlo, no envolverlo otra vez, o la segunda consulta llegaba sin
   // geometría y el mapa decía que el servicio no respondía.
-  if (guardado) return res.json({ route: guardado.route, routes: guardado.routes, cached: true });
+  if (guardado) return res.json({ route: guardado.route, routes: guardado.routes, snap: guardado.snap, cached: true });
 
   try {
     // alternatives: hasta tres caminos para que el usuario elija. OJO: el OSRM
-    // público rechaza `annotations=maxspeed` (400); el límite de la vía se
-    // obtiene de los tags de OpenStreetMap en /avisos.
-    const url = `https://router.project-osrm.org/route/v1/driving/${fLon},${fLat};${tLon},${tLat}?overview=full&geometries=geojson&steps=true&alternatives=true`;
+    // público rechaza `annotations=maxspeed` y `exclude` (400); el límite de la
+    // vía se obtiene de los tags de OpenStreetMap en /avisos.
+    const url = `https://router.project-osrm.org/route/v1/driving/${fLon},${fLat};${tLon},${tLat}?overview=full&geometries=geojson&steps=true&alternatives=true&continue_straight=true`;
     const datos = await pedirJson(url, 14000);
+    // OSRM devuelve `code` incluso con HTTP 200: NoRoute/NoSegment no son
+    // fallos del servicio, son destinos sin acceso por carretera.
+    if (datos?.code === 'NoRoute') {
+      return res.status(404).json({ error: 'No hay ruta por carretera hasta ese punto' });
+    }
+    if (datos?.code === 'NoSegment') {
+      return res.status(422).json({ error: 'Ese destino no está cerca de una carretera' });
+    }
     if (!Array.isArray(datos?.routes) || !datos.routes.length) {
       return res.status(404).json({ error: 'No hay ruta por carretera hasta ese punto' });
     }
@@ -255,7 +348,15 @@ router.get('/route', async (req, res) => {
     };
 
     const routes = datos.routes.slice(0, 3).map(normalizar);
-    const salida = { route: routes[0], routes };
+    // `distance` es lo que OSRM ha tenido que mover el punto para engancharlo
+    // a la red viaria. Si es grande, el destino está lejos de la carretera.
+    const snap = (datos.waypoints || []).map(w => ({
+      distance: Math.round(w.distance || 0),
+      name: w.name || '',
+      lat: w.location?.[1],
+      lon: w.location?.[0]
+    }));
+    const salida = { route: routes[0], routes, snap };
 
     recordar(clave, 15 * 60 * 1000, salida);
     res.json(salida);

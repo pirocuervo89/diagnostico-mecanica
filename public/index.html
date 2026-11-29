@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="/css/omega.css?v=20261119a">
   <link rel="stylesheet" href="/css/aurora.css?v=20261119a">
   <link rel="stylesheet" href="/css/halo.css?v=20261120b">
-  <link rel="stylesheet" href="/css/ruta.css?v=20261127b7">
+  <link rel="stylesheet" href="/css/ruta.css?v=20261129a1">
   <link rel="stylesheet" href="/css/admin.css?v=20261127a1">
   <link rel="stylesheet" href="/css/centinela.css?v=20261125a1">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261122c">
@@ -75,10 +75,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <body>
 <script>
 (function () {
-  // En Android, si la app está instalada, se abre ella (va mucho mejor que la
-  // web en el móvil). Si no lo está, el navegador sigue en la web gracias al
-  // fallback. Solo una vez por pestaña para no crear un bucle, y nunca en
-  // local ni con ?noapp=1.
+  // En Android se ofrece abrir la app, pero NO se redirige sola: un intent
+  // automático aborta la página antes de que arranque la app web (y en MIUI
+  // o sin la app instalada deja el buscador en blanco o sin conexión).
+  // El usuario decide con el botón; ?noapp=1 oculta el aviso.
   try {
     if (location.protocol !== 'https:') return;
     var host = location.hostname;
@@ -86,12 +86,32 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     if (/[?&]noapp=1/.test(location.search)) return;
     if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) return;
     if (!/Android/i.test(navigator.userAgent)) return;
-    if (sessionStorage.getItem('dm_app_abierta')) return;
-    sessionStorage.setItem('dm_app_abierta', '1');
     var destino = location.host + location.pathname + location.search + location.hash;
-    location.href = 'intent://' + destino +
+    var intent = 'intent://' + destino +
       '#Intent;scheme=https;package=com.diagnosticomecanica.app;S.browser_fallback_url=' +
-      encodeURIComponent(location.href) + ';end';
+      encodeURIComponent(location.origin + location.pathname + '?noapp=1' + location.hash) + ';end';
+    function montarAviso() {
+      if (!document.body || document.getElementById('nxAbrirApp')) return;
+      var caja = document.createElement('div');
+      caja.id = 'nxAbrirApp';
+      caja.style.cssText = 'position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99999;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:999px;border:1px solid rgba(120,220,255,.55);background:#0b2a38;color:#e8f8ff;box-shadow:0 6px 20px rgba(0,0,0,.35);font:700 13px system-ui,sans-serif';
+      var abrir = document.createElement('button');
+      abrir.type = 'button';
+      abrir.textContent = 'Abrir en la app';
+      abrir.style.cssText = 'border:0;background:none;color:inherit;font:inherit;padding:6px 2px;cursor:pointer';
+      abrir.addEventListener('click', function () { location.href = intent; });
+      var cerrar = document.createElement('button');
+      cerrar.type = 'button';
+      cerrar.textContent = '×';
+      cerrar.setAttribute('aria-label', 'Cerrar aviso de app');
+      cerrar.style.cssText = 'border:0;background:rgba(255,255,255,.12);color:inherit;border-radius:999px;width:26px;height:26px;font:700 16px/1 system-ui;cursor:pointer';
+      cerrar.addEventListener('click', function () { caja.remove(); });
+      caja.appendChild(abrir);
+      caja.appendChild(cerrar);
+      document.body.appendChild(caja);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montarAviso, { once: true });
+    else montarAviso();
   } catch (_e) { /* sin app o sin intent: se queda en la web */ }
 })();
 </script>
@@ -2778,7 +2798,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
     if ((location.hash || '').replace('#', '') === 'ruta') cargarRuta();
   })();
   </script>
-  <script src="/js/ruta.js?v=20261127b5"></script>
+  <script src="/js/ruta.js?v=20261129a1"></script>
   <script src="/js/maya-incidente.js?v=20261120c"></script>
 </body>
 </html>

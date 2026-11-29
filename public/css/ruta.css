@@ -135,6 +135,18 @@
 .ruta-result b { font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ruta-result small { color: rgba(147, 164, 190, .9); font-size: 11px; }
 .ruta-vacio { margin: 10px; color: rgba(160, 178, 202, .9); font-size: 12.5px; }
+.ruta-reintentar {
+  display: block;
+  margin: 0 10px 12px;
+  padding: 8px 14px;
+  border: 1px solid rgba(97, 235, 255, .5);
+  border-radius: 10px;
+  background: rgba(34, 211, 238, .12);
+  color: #bdf4ff;
+  font: 700 12.5px system-ui, sans-serif;
+  cursor: pointer;
+}
+.ruta-reintentar:active { background: rgba(34, 211, 238, .22); }
 
 /* panel de ruta */
 .ruta-panel {
@@ -670,6 +682,20 @@ body.viendo-ruta .pwa-install { display: none !important; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.ruta-accion-destino {
+  flex: 0 0 auto;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: #e8f6ff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .9;
+}
+.ruta-destino-linea b + .ruta-accion-destino {
+  margin-left: auto;
 }
 .ruta-flecha {
   width: 46px; height: 46px;
@@ -3250,8 +3276,11 @@ body.viendo-ruta .pwa-install { display: none !important; }
 .ruta-shell.ruta-ar-activo .ruta-ar-canvas { z-index: 5; }
 .ruta-shell.ruta-ar-activo .ruta-cabina-foto.foto-lista { z-index: 4; }
 
-/* 3D limpio: la escena llena la pantalla y no la tapa el buscador. */
-.ruta-shell.ruta-3d-activo .ruta-hud > :not(#rutaParar):not(#rutaSalirNav) { display: none !important; }
+/* 3D limpio: la escena llena la pantalla y no la tapa el buscador. Antes de
+   iniciar ruta se dejan visibles buscador, resultados y recientes; al navegar
+   se ocultan para dejar solo la escena y los controles de salida. */
+.ruta-shell.ruta-3d-activo:not(.ruta-navegando) .ruta-hud > :not(#rutaBuscar):not(#rutaResultados):not(#rutaRecientes):not(#rutaParar):not(#rutaSalirNav) { display: none !important; }
+.ruta-shell.ruta-3d-activo.ruta-navegando .ruta-hud > :not(#rutaParar):not(#rutaSalirNav) { display: none !important; }
 
 /* Salida de la navegación activa: arrow para cancelar y corregir el destino
    sin tener que abandonar la vista de ruta. */
