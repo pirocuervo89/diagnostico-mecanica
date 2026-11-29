@@ -2268,15 +2268,14 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
           <span class="cent-arm-icon" aria-hidden="true">◉</span>
           <span><b id="centArmarTexto">Activar modo Centinela</b><small id="centArmarSub">Cámara y micrófono locales</small></span>
         </button>
-        <div class="cent-meta">
+        <div class="cent-meta" id="centMeta">
           <span id="centStatus" role="status" aria-live="polite">Desarmado. No se está grabando.</span>
-          <span id="centDeteccion">Detección: esperando armado.</span>
-          <span id="centUso">Calculando almacenamiento…</span>
+          <span id="centDeteccion" class="cent-detector-badge">Detección: esperando armado.</span>
         </div>
-        <div class="cent-quick">
-          <button id="centProbar" class="btn ghost" type="button">Probar grabación</button>
-          <button id="centMantener" class="btn ghost" type="button">Mantener pantalla encendida</button>
-          <button id="centAvisos" class="btn ghost" type="button">Activar avisos</button>
+        <div class="cent-quick" id="centQuick">
+          <button id="centProbar" class="cent-btn cent-btn-glass" type="button">Probar grab.<span></span></button>
+          <button id="centMantener" class="cent-btn cent-btn-soft" type="button">Pantalla encendida</button>
+          <button id="centAvisos" class="cent-btn cent-btn-soft" type="button">Avisos</button>
         </div>
       </div>
 
