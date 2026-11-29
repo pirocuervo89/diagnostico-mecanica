@@ -1,4 +1,4 @@
-const CACHE = 'dm-app-v216';
+const CACHE = 'dm-app-v217';
 const CORE = [
   '/',
   '/index.html',

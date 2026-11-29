@@ -53,10 +53,12 @@
   let reconocimiento = null;
   let codigosOBD = new Set();
   let gpsIniciado = false;
+  let gpsIniciadoTs = 0;
   let temporizadorGps = 0;
   let sondeoGps = 0;
   let nombreDestino = '';
   let destinoCoord = null;
+  let origenRuta = null; // { lat, lon, tipo: 'real'|'guardada'|'mapa', ts }
   let fueraRuta = 0;
   let ultimoRecalculo = 0;
   let vozActiva = true;
@@ -716,34 +718,49 @@
   }
 
   function errorGps(err) {
-    // Si ya hay una posición real, un error suelto del GPS (un túnel, el
-    // primer fix) no debe pedir permisos que ya están dados. Si solo hay una
-    // posición guardada, el error sí importa: hay que pedir la ubicación actual.
-    if (ultimaPosFuente === 'real') {
-      if (navegando && Date.now() - ultimoAvisoGps > 30000) {
-        ultimoAvisoGps = Date.now();
-        avisar('Sin señal GPS. Mantén la ruta marcada; sigo intentando conectar.', 'aviso', 10000);
-      }
-      return;
-    }
+    // La pérdida de señal mientras se conduce la vigila el watchdog, que
+    // distingue «aún no hay primer fix» de «se ha perdido». Aquí solo se
+    // informa de permisos o de que el GPS no arranca tras darle tiempo.
+    if (ultimaPosFuente === 'real') return;
     if (Date.now() - ultimoAvisoGps < 30000) return;
-    ultimoAvisoGps = Date.now();
     if (err && err.code === 1) {
+      ultimoAvisoGps = Date.now();
       navigator.permissions?.query?.({ name: 'geolocation' })
         .then(p => {
           avisar(p.state === 'granted'
-            ? 'GPS sin señal. Sal al exterior y espera unos segundos.'
+            ? 'Buscando señal GPS… Sal al exterior y espera unos segundos.'
             : 'Dale permiso de ubicación al navegador para ver dónde estás.', 'aviso', 8000);
         })
         .catch(() => avisar('No se pudo leer el GPS. Sal al exterior y vuelve a intentarlo.', 'aviso', 8000));
       return;
     }
+    // No se declara «sin señal» durante la primera adquisición. Si hay ruta
+    // activa, el watchdog se encarga pasados 30 s sin ningún fix.
+    if (navegando) return;
+    if (!gpsIniciadoTs || Date.now() - gpsIniciadoTs < 25000) return;
+    ultimoAvisoGps = Date.now();
     avisar('No se pudo leer el GPS. Sal al exterior y vuelve a intentarlo.', 'aviso', 8000);
+  }
+
+  function iniciarSondeoGps() {
+    if (sondeoGps) return;
+    // El sondeo no se cancela por tener una posición guardada: solo un fix
+    // real de watchPosition/getCurrentPosition lo detiene.
+    sondeoGps = setInterval(() => {
+      if (ultimaPosFuente === 'real') { clearInterval(sondeoGps); sondeoGps = 0; return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { alMover(pos); },
+        errorGps,
+        { enableHighAccuracy: true, maximumAge: 500, timeout: 8000 }
+      );
+    }, 2000);
   }
 
   function arrancarGps() {
     if (!navigator.geolocation) { avisar('Este navegador no tiene GPS disponible.', 'aviso', 8000); return; }
+    if (gpsIniciado) { if (ultimaPosFuente !== 'real') iniciarSondeoGps(); return; }
     gpsIniciado = true;
+    gpsIniciadoTs = Date.now();
     // Prioridad a la precisión: no se reutiliza una posición de hace 4 s si
     // hay una nueva disponible. El timeout amplio evita cortar en frío al
     // primer fix dentro del coche.
@@ -764,26 +781,16 @@
             ultimaPosFuente = 'guardada';
             ultimaPosGuardadaTs = Number(guardada.ts) || 0;
             alMover({ coords: { latitude: guardada.lat, longitude: guardada.lon, accuracy: null, speed: null, heading: null } }, true);
-            const edad = ultimaPosGuardadaTs
+            const edadMin = ultimaPosGuardadaTs
               ? Math.max(0, Math.round((Date.now() - ultimaPosGuardadaTs) / 60000))
               : null;
-            avisar(edad !== null && edad > 5
-              ? `Sin señal GPS: uso tu última posición de hace ${edad} min. Activa la ubicación para la actual.`
-              : 'Sin señal GPS: te muestro tu última posición conocida.', 'info', 8000);
+            avisar(edadMin !== null && edadMin > 3
+              ? `Buscando señal GPS… La última posición es de hace ${edadTexto(ultimaPosGuardadaTs)}; no la usaré para la ruta sin confirmar.`
+              : 'Buscando señal GPS… Te muestro la última posición conocida.', 'info', 7000);
           }
         } catch (_e) { /* nada guardado */ }
       }
-      if (sondeoGps) return;
-      // El sondeo no se cancela por tener una posición guardada: solo un fix
-      // real de watchPosition/getCurrentPosition lo detiene.
-      sondeoGps = setInterval(() => {
-        if (ultimaPosFuente === 'real') { clearInterval(sondeoGps); sondeoGps = 0; return; }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => { alMover(pos); },
-          errorGps,
-          { enableHighAccuracy: true, maximumAge: 500, timeout: 8000 }
-        );
-      }, 2000);
+      iniciarSondeoGps();
     }, 8000);
   }
 
@@ -1002,7 +1009,32 @@
   elBuscar?.addEventListener('submit', e => { e.preventDefault(); buscar(elDestino.value); });
   // Delegado en el panel: el botón se repinta al avanzar de paso y el listener
   // directo podía quedarse en un nodo viejo. Así el arranque funciona siempre.
-  elPanel?.addEventListener('click', ev => {
+  elPanel?.addEventListener('click', async ev => {
+    const origenBtn = ev.target.closest('[data-origen]');
+    if (origenBtn && destinoCoord) {
+      ev.preventDefault();
+      const tipo = origenBtn.dataset.origen;
+      if (tipo === 'gps') {
+        elPanel.innerHTML = '<div class="ruta-calc"><i></i><span>Buscando señal GPS…</span></div>';
+        if (!gpsIniciado) arrancarGps();
+        else iniciarSondeoGps();
+        const pos = await esperarPosicion(12000);
+        if (pos) await calcularRuta(destinoCoord.lat, destinoCoord.lon, { lat: pos.lat, lon: pos.lon, tipo: pos.fuente, ts: pos.ts });
+        else mostrarSelectorOrigen();
+      } else if (tipo === 'ultima') {
+        const ultima = leerUltimaConocida();
+        if (ultima) await usarOrigen(destinoCoord.lat, destinoCoord.lon, ultima);
+      } else if (tipo === 'mapa' && mapa) {
+        const centro = mapa.getCenter();
+        await usarOrigen(destinoCoord.lat, destinoCoord.lon, { lat: centro.lat, lon: centro.lng, tipo: 'mapa', ts: 0 });
+      }
+      return;
+    }
+    if (ev.target.closest('#rutaCambiarOrigen')) {
+      ev.preventDefault();
+      if (destinoCoord) mostrarSelectorOrigen();
+      return;
+    }
     if (ev.target.closest('#rutaEmpezar')) {
       ev.preventDefault();
       alternarNavegacion();
@@ -1035,60 +1067,90 @@
   // Espera a tener una posición real antes de calcular. Si se pide una ruta
   // nada más abrir la vista, el GPS todavía no ha fijado y usar el centro del
   // mapa mandaba al usuario a una ruta de cientos de kilómetros.
-  async function esperarPosicion(ms = 9000) {
-    const guardadaReciente = ultimaPosFuente === 'guardada' && ultimaPosGuardadaTs
-      && Date.now() - ultimaPosGuardadaTs < 5 * 60 * 1000;
-    if (ultimaPos && (ultimaPosFuente === 'real' || guardadaReciente)) return ultimaPos;
+  async function esperarPosicion(ms = 12000) {
+    const realReciente = () => ultimaPos && ultimaPosFuente === 'real' && ultimoFix
+      && Date.now() - ultimoFix < 5 * 60 * 1000;
+    const guardadaReciente = () => ultimaPos && ultimaPosFuente === 'guardada' && ultimaPosGuardadaTs
+      && Date.now() - ultimaPosGuardadaTs < 3 * 60 * 1000;
+    if (realReciente()) return { lat: ultimaPos.lat, lon: ultimaPos.lon, fuente: 'real', ts: ultimoFix };
+    if (guardadaReciente()) return { lat: ultimaPos.lat, lon: ultimaPos.lon, fuente: 'guardada', ts: ultimaPosGuardadaTs };
     if (!gpsIniciado) arrancarGps();
+    else if (ultimaPosFuente !== 'real') iniciarSondeoGps();
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
       await new Promise(r => setTimeout(r, 250));
-      if (ultimaPos && (ultimaPosFuente === 'real'
-        || (ultimaPosFuente === 'guardada' && ultimaPosGuardadaTs
-          && Date.now() - ultimaPosGuardadaTs < 5 * 60 * 1000))) return ultimaPos;
+      if (realReciente()) return { lat: ultimaPos.lat, lon: ultimaPos.lon, fuente: 'real', ts: ultimoFix };
+      if (guardadaReciente()) return { lat: ultimaPos.lat, lon: ultimaPos.lon, fuente: 'guardada', ts: ultimaPosGuardadaTs };
     }
-    // Si no hay fix real y solo queda la posición guardada, se usa con aviso
-    // explícito en vez de hacerlo pasar por la ubicación actual.
-    if (ultimaPos && ultimaPosFuente === 'guardada') {
-      const edad = ultimaPosGuardadaTs
-        ? Math.round((Date.now() - ultimaPosGuardadaTs) / 60000)
-        : null;
-      avisar(edad !== null
-        ? `No llega el GPS. Uso tu última ubicación de hace ${edad} min; actívalo para la posición actual.`
-        : 'No llega el GPS. Uso tu última ubicación conocida.', 'aviso', 9000);
-      return ultimaPos;
-    }
+    // Nunca se devuelve una posición vieja como si fuera actual. El llamador
+    // enseña el selector de origen para que el usuario confirme.
     return null;
   }
 
-  async function fijarDestino(lat, lon, nombre = '') {
-    if (!mapa) return;
-    nombreDestino = nombre || nombreDestino || 'Destino';
-    destinoCoord = { lat, lon };
-    gasolineras3d = [];
-    gasolinerasError = '';
-    panelGas3d = false;
-    panelAvisos3d = false;
-    limites = [];
-    guardarReciente(nombre, lat, lon);
-    const recientes = view.querySelector('#rutaRecientes');
-    if (recientes) recientes.hidden = true;
-    fueraRuta = 0;
-    llegadaHecha = false;
-    anunciosVoz.clear();
-    ultimaVozRuta = 0;
-    if (destino) mapa.removeLayer(destino);
-    destino = L.marker([lat, lon], { icon: iconoDestino() }).addTo(mapa);
+  function edadTexto(ts) {
+    if (!ts) return 'desconocida';
+    const min = Math.max(0, Math.round((Date.now() - ts) / 60000));
+    if (min < 1) return 'menos de 1 min';
+    if (min < 60) return `${min} min`;
+    const horas = Math.round(min / 60);
+    if (horas < 24) return `${horas} h`;
+    const dias = Math.round(horas / 24);
+    return `${dias} día${dias === 1 ? '' : 's'}`;
+  }
 
-    elPanel.hidden = false;
-    elPanel.innerHTML = '<div class="ruta-calc"><i></i><span>Buscando tu posición…</span></div>';
-    const pos = await esperarPosicion();
-    const desde = pos || { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng };
-    if (!pos) avisar('Sin GPS: la ruta se calcula desde el centro del mapa.', 'aviso', 7000);
-    elPanel.innerHTML = '<div class="ruta-calc"><i></i><span>Calculando la mejor ruta…</span></div>';
+  function etiquetaOrigen(origen) {
+    if (!origen) return 'sin confirmar';
+    if (origen.tipo === 'mapa') return 'centro del mapa';
+    if (origen.tipo === 'real') {
+      const edad = origen.ts ? Math.max(0, Math.round((Date.now() - origen.ts) / 60000)) : 0;
+      return edad < 1 ? 'GPS actual' : `GPS (última señal hace ${edadTexto(origen.ts)})`;
+    }
+    if (origen.tipo === 'guardada') {
+      if (!origen.ts) return 'última ubicación guardada';
+      return `última ubicación (hace ${edadTexto(origen.ts)})`;
+    }
+    return 'origen elegido';
+  }
 
+  function leerUltimaConocida() {
+    if (ultimaPos && ultimaPosFuente === 'real' && ultimoFix) {
+      return { lat: ultimaPos.lat, lon: ultimaPos.lon, tipo: 'real', ts: ultimoFix };
+    }
+    if (ultimaPos && ultimaPosFuente === 'guardada' && ultimaPosGuardadaTs) {
+      return { lat: ultimaPos.lat, lon: ultimaPos.lon, tipo: 'guardada', ts: ultimaPosGuardadaTs };
+    }
     try {
-      const r = await fetch(`/api/ruta/route?from=${desde.lat},${desde.lon}&to=${lat},${lon}`);
+      const g = JSON.parse(localStorage.getItem(CLAVE_POS) || 'null');
+      if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) {
+        return { lat: g.lat, lon: g.lon, tipo: 'guardada', ts: Number(g.ts) || 0 };
+      }
+    } catch (_e) { /* nada guardado */ }
+    return null;
+  }
+
+  function mostrarSelectorOrigen() {
+    const ultima = leerUltimaConocida();
+    elPanel.hidden = false;
+    elPanel.innerHTML = `
+      <div class="ruta-origen-selector" role="group" aria-label="Elegir origen de la ruta">
+        <b>No tengo tu ubicación actual</b>
+        <p>El GPS aún no ha fijado. Elige desde dónde calcular la ruta; no voy a usar el centro del mapa sin avisarte.</p>
+        <button type="button" data-origen="gps">🛰 Reintentar GPS</button>
+        ${ultima ? `<button type="button" data-origen="ultima">📍 Usar ${escaparRuta(etiquetaOrigen(ultima))}</button>` : ''}
+        <button type="button" data-origen="mapa">🗺 Usar centro del mapa</button>
+        <small>Puedes arrastrar el mapa y volver a pulsar «Usar centro del mapa» para mover el origen.</small>
+      </div>`;
+    const shell = view.querySelector('.ruta-shell');
+    shell?.classList.add('ruta-con-ruta');
+  }
+
+  async function calcularRuta(lat, lon, origen) {
+    origenRuta = origen ? { ...origen } : null;
+    if (!origenRuta) { mostrarSelectorOrigen(); return; }
+    elPanel.hidden = false;
+    elPanel.innerHTML = '<div class="ruta-calc"><i></i><span>Calculando la mejor ruta…</span></div>';
+    try {
+      const r = await fetch(`/api/ruta/route?from=${origenRuta.lat},${origenRuta.lon}&to=${lat},${lon}`);
       const datos = await r.json();
       if (!r.ok || !datos.route) throw new Error(datos.error || 'Sin ruta');
       // OSRM engancha el destino a la carretera más cercana. Si ha tenido que
@@ -1116,6 +1178,56 @@
     } catch (err) {
       elPanel.innerHTML = `<p class="ruta-error">${err.message || 'No se pudo calcular la ruta.'}</p>`;
     }
+  }
+
+  async function usarOrigen(destinoLat, destinoLon, origen) {
+    if (!origen) return;
+    if (origen.tipo === 'mapa') {
+      // El centro del mapa no es un fix: no debe quedar como posición del
+      // coche ni usarse para las indicaciones como si fuera GPS real.
+      if (yo && mapa) { mapa.removeLayer(yo); yo = null; }
+      if (halo && mapa) { mapa.removeLayer(halo); halo = null; }
+      ultimaPos = null;
+      ultimaPosFuente = '';
+      ultimaPosGuardadaTs = 0;
+      ultimaVez = 0;
+    } else if (origen.tipo === 'guardada') {
+      ultimaPos = { lat: origen.lat, lon: origen.lon };
+      ultimaPosFuente = 'guardada';
+      ultimaPosGuardadaTs = origen.ts || 0;
+      ultimaVez = Date.now();
+      if (mapa) alMover({ coords: { latitude: origen.lat, longitude: origen.lon, accuracy: null, speed: null, heading: null } }, true);
+    }
+    await calcularRuta(destinoLat, destinoLon, origen);
+  }
+
+  async function fijarDestino(lat, lon, nombre = '') {
+    if (!mapa) return;
+    nombreDestino = nombre || nombreDestino || 'Destino';
+    destinoCoord = { lat, lon };
+    origenRuta = null;
+    alternativas = [];
+    seleccion = 0;
+    gasolineras3d = [];
+    gasolinerasError = '';
+    panelGas3d = false;
+    panelAvisos3d = false;
+    limites = [];
+    guardarReciente(nombre, lat, lon);
+    const recientes = view.querySelector('#rutaRecientes');
+    if (recientes) recientes.hidden = true;
+    fueraRuta = 0;
+    llegadaHecha = false;
+    anunciosVoz.clear();
+    ultimaVozRuta = 0;
+    if (destino) mapa.removeLayer(destino);
+    destino = L.marker([lat, lon], { icon: iconoDestino() }).addTo(mapa);
+
+    elPanel.hidden = false;
+    elPanel.innerHTML = '<div class="ruta-calc"><i></i><span>Buscando tu posición…</span></div>';
+    const pos = await esperarPosicion(12000);
+    if (!pos) { mostrarSelectorOrigen(); return; }
+    await calcularRuta(lat, lon, { lat: pos.lat, lon: pos.lon, tipo: pos.fuente, ts: pos.ts });
   }
 
   async function compartirDestino() {
@@ -1206,6 +1318,10 @@
         <button type="button" class="ruta-accion-destino" id="rutaFavorito" aria-label="${favorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}" title="${favorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${favorito ? '★' : '☆'}</button>
         <button type="button" class="ruta-accion-destino" id="rutaCompartir" aria-label="Compartir destino" title="Compartir destino">⤴</button>
       </div>
+      <div class="ruta-origen-linea">
+        <span>Desde: <b>${escaparRuta(etiquetaOrigen(origenRuta))}</b></span>
+        <button type="button" id="rutaCambiarOrigen">Cambiar</button>
+      </div>
       <div class="ruta-sheet">
         <div class="ruta-resumen">
           <div class="ruta-flecha">${flecha(s)}</div>
@@ -1267,8 +1383,13 @@
         try { elShell.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (_e) { /* fallback: clase fija */ }
       }
       siguiendo = true;
-      ultimoFix = Date.now();
+      // No se simula un fix al arrancar: si no hay GPS, el watchdog debe
+      // saber que aún no ha llegado el primero.
       gpsPerdido = false;
+      ultimoAvisoGps = 0;
+      if (temporizadorGps) { clearTimeout(temporizadorGps); temporizadorGps = 0; }
+      if (!gpsIniciado) arrancarGps();
+      else if (ultimaPosFuente !== 'real') iniciarSondeoGps();
       paso = 0;
       llegadaHecha = false;
       anunciosVoz.clear();
@@ -7062,15 +7183,24 @@
     });
   }
 
-  // Vigilante de señal: un error suelto no se anuncia, pero una pérdida de
-  // más de 10 s navegando sí. Al volver el fix se retira el aviso solo.
+  // Vigilante de señal: distingue «aún no hay primer fix» de «se ha perdido».
+  // No avisa durante la demo y da 15 s tras un fix real o 30 s desde el
+  // arranque si nunca llegó ninguno.
   setInterval(() => {
+    if (demoActiva) { gpsPerdido = false; return; }
     if (!navegando) { gpsPerdido = false; return; }
-    const sin = Date.now() - (ultimoFix || 0) > 10000;
+    const ahora = Date.now();
+    const sin = ultimoFix
+      ? ahora - ultimoFix > 15000
+      : ahora - (gpsIniciadoTs || ahora) > 30000;
     if (sin && !gpsPerdido) {
       gpsPerdido = true;
-      avisar('Sin señal GPS. Mantén la ruta marcada; sigo intentando conectar.', 'aviso', 18000);
-      decir('Atención: he perdido la señal del GPS. Sigue la ruta marcada.');
+      avisar(ultimoFix
+        ? 'Sin señal GPS. Mantén la ruta marcada; sigo intentando conectar.'
+        : 'Aún no tengo señal GPS. Mantén la ruta marcada; sigo buscando.', 'aviso', 18000);
+      decir(ultimoFix
+        ? 'Atención: he perdido la señal del GPS. Sigue la ruta marcada.'
+        : 'Aún no tengo señal GPS. Sigue la ruta marcada.');
     } else if (!sin && gpsPerdido) {
       gpsPerdido = false;
       avisar('Señal GPS recuperada. Sigues en ruta.', 'ok', 4500);
@@ -7145,7 +7275,14 @@
       destino: destinoCoord ? { lat: Number(destinoCoord.lat.toFixed(5)), lon: Number(destinoCoord.lon.toFixed(5)), nombre: nombreDestino || '' } : null,
       navegando: Boolean(navegando),
       precision: ultimaPrecision ? Math.round(ultimaPrecision) : null,
-      gpsPerdido: Boolean(gpsPerdido)
+      gpsPerdido: Boolean(gpsPerdido),
+      fuente: ultimaPosFuente || null,
+      origen: origenRuta ? {
+        lat: Number(origenRuta.lat.toFixed(5)),
+        lon: Number(origenRuta.lon.toFixed(5)),
+        tipo: origenRuta.tipo,
+        ts: origenRuta.ts || null
+      } : null
     })
   };
 })();

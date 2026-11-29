@@ -197,8 +197,28 @@
   border: 2px solid rgba(56, 225, 255, .3);
   border-top-color: #38e1ff;
   animation: rutaGira .8s linear infinite;
-}
-.ruta-error { margin: 0; color: #ffb4a8; font-size: 13px; }
+}  .ruta-error { margin: 0; color: #ffb4a8; font-size: 13px; }
+  .ruta-origen-linea {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 0 0 10px; padding: 7px 9px; border-radius: 9px;
+    border: 1px solid rgba(56, 225, 255, .18); background: rgba(56, 225, 255, .06);
+    color: #a9c9e6; font-size: 12px;
+  }
+  .ruta-origen-linea b { color: #e6f8ff; font-weight: 650; }
+  .ruta-origen-linea button {
+    border: 0; background: transparent; color: #38e1ff; font: inherit;
+    font-weight: 700; cursor: pointer; padding: 4px 2px;
+  }
+  .ruta-origen-selector { display: flex; flex-direction: column; gap: 8px; }
+  .ruta-origen-selector > b { color: #eaf7ff; font-size: 14px; }
+  .ruta-origen-selector p { margin: 0; color: #a9c9e6; font-size: 12px; line-height: 1.4; }
+  .ruta-origen-selector button {
+    min-height: 42px; border-radius: 12px; border: 1px solid rgba(56, 225, 255, .22);
+    background: rgba(56, 225, 255, .08); color: #dff6ff; font: inherit;
+    font-weight: 650; text-align: left; padding: 10px 12px; cursor: pointer;
+  }
+  .ruta-origen-selector button:active { background: rgba(56, 225, 255, .18); }
+  .ruta-origen-selector small { color: #7f9bb5; font-size: 11px; line-height: 1.35; }
 
 /* velocidad y GPS */
 .ruta-speed {
@@ -3771,6 +3791,16 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
    de botones del mapa se salía de la pantalla y el botón ADAS quedaba
    inalcanzable. Se reparte en dos columnas que caben completas. */
 @media (orientation: landscape) and (max-height: 600px) {
+  /* El panel con la línea de origen crecía hasta meterse bajo el buscador.
+     Se ancla debajo y, si hace falta, se desplaza por dentro. */
+  .ruta-shell .ruta-panel {
+    top: calc(env(safe-area-inset-top, 0px) + 82px) !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
   .view-gps-fullscreen .ruta-fab-gps,
   .ruta-fab-gps { left: 12px !important; right: auto !important; bottom: 16px !important; }
   .view-gps-fullscreen .ruta-fab-noche,
