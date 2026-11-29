@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapearGeocode, normalizar } from '../src/lib/ruta_geo.js';
+import { localidadDe, mapearGeocode, normalizar } from '../src/lib/ruta_geo.js';
 
 const MADRID = { lat: 40.4168, lon: -3.7038 };
 
@@ -104,6 +104,31 @@ test('un hospital con dirección usa su nombre, no solo la calle', () => {
   const [r] = mapearGeocode(datos, 'Hospital La Paz', MADRID);
   assert.equal(r.kind, 'poi');
   assert.equal(r.name, 'Ciudad Sanitaria La Paz, Madrid');
+});
+
+test('la localidad de un pueblo sale de la dirección, no de la carretera', () => {
+  const localidad = localidadDe({
+    name: 'Calle Mayor',
+    address: { road: 'Calle Mayor', town: 'Villanueva de la Cañada', province: 'Madrid', country: 'España' }
+  });
+  assert.equal(localidad.nombre, 'Villanueva de la Cañada');
+  assert.equal(localidad.tipo, 'pueblo');
+  assert.equal(localidad.provincia, 'Madrid');
+});
+
+test('la localidad distingue ciudad, municipio y puerto de montaña', () => {
+  assert.equal(localidadDe({ address: { city: 'Madrid' } }).tipo, 'ciudad');
+  assert.equal(localidadDe({ address: { municipality: 'Sallent de Gállego' } }).tipo, 'municipio');
+  const puerto = localidadDe({
+    name: 'Puerto de Navacerrada',
+    address: { village: 'Navacerrada', province: 'Madrid' }
+  });
+  assert.equal(puerto.nombre, 'Navacerrada');
+  assert.equal(puerto.puerto, 'Puerto de Navacerrada');
+});
+
+test('sin dirección ni nombre de puerto no inventa una localidad', () => {
+  assert.equal(localidadDe({ name: 'A-6', address: {} }), null);
 });
 
 test('una dirección con número conserva calle, número, ciudad y CP', () => {

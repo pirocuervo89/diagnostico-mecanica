@@ -75,6 +75,33 @@ export function ciudadDe(addr = {}) {
     || addr.hamlet || addr.county || '';
 }
 
+// La localidad que se enseña al entrar en un pueblo o ciudad. No se usa el
+// `name` del resultado porque en una carretera suele ser el nombre de la vía;
+// sí se conserva aparte cuando es un puerto de montaña, para el cartel de
+// puerto. Así el 3D puede decir «Villanueva de la Cañada» y no «CASCO URBANO».
+export function localidadDe(item = {}) {
+  const addr = item.address || {};
+  const campos = [
+    [addr.city, 'ciudad'],
+    [addr.town, 'pueblo'],
+    [addr.village, 'pueblo'],
+    [addr.municipality, 'municipio'],
+    [addr.hamlet, 'aldea'],
+    [addr.city_district, 'distrito'],
+    [addr.suburb, 'barrio']
+  ];
+  const encontrado = campos.find(([nombre]) => String(nombre || '').trim());
+  const nombrePropio = String(item.name || item.namedetails?.name || '').replace(/\s+/g, ' ').trim();
+  const puerto = /\b(puerto|coll|sierra|mirador|desfiladero)\b/i.test(nombrePropio) ? nombrePropio : '';
+  if (!encontrado && !puerto) return null;
+  return {
+    nombre: encontrado ? String(encontrado[0]).replace(/\s+/g, ' ').trim() : puerto,
+    tipo: encontrado ? encontrado[1] : 'puerto',
+    provincia: String(addr.province || addr.state || '').replace(/\s+/g, ' ').trim(),
+    puerto
+  };
+}
+
 export function clasificar(item = {}) {
   const addr = item.address || {};
   const tipo = String(item.type || '').toLowerCase();

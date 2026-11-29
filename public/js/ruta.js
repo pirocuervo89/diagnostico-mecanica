@@ -57,6 +57,7 @@
   let temporizadorGps = 0;
   let sondeoGps = 0;
   let nombreDestino = '';
+  let ciudadDestino = '';
   let destinoCoord = null;
   let origenRuta = null; // { lat, lon, tipo: 'real'|'guardada'|'mapa', ts }
   let fueraRuta = 0;
@@ -821,9 +822,10 @@
     }
     elResultados.innerHTML = lista.map(r => {
       const nombre = escaparRuta(r.name || 'Destino');
+      const ciudad = escaparRuta(r.city || '');
       const detalle = [ETIQUETA_TIPO[r.kind] || '', formatoDistancia(r.distance)].filter(Boolean).join(' · ');
       return `
-      <button type="button" class="ruta-result" data-lat="${r.lat}" data-lon="${r.lon}" data-nombre="${nombre}">
+      <button type="button" class="ruta-result" data-lat="${r.lat}" data-lon="${r.lon}" data-nombre="${nombre}" data-ciudad="${ciudad}">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
         <span><b>${nombre}</b>${detalle ? `<small>${detalle}</small>` : ''}</span>
       </button>`;
@@ -949,6 +951,7 @@
         lat: destinoCoord.lat,
         lon: destinoCoord.lon,
         nombre: nombreDestino || 'Destino',
+        ciudad: ciudadDestino || '',
         ts: Date.now()
       }));
     } catch (_e) { /* sin espacio */ }
@@ -993,7 +996,7 @@
       const r = leerRutaActiva();
       if (!r) { pintarRecientes(); return; }
       elDestino.value = r.nombre || 'Destino';
-      await fijarDestino(r.lat, r.lon, r.nombre);
+      await fijarDestino(r.lat, r.lon, r.nombre, r.ciudad || '');
       if (rutaActiva() && !navegando) alternarNavegacion();
     });
     box.querySelectorAll('[data-lat]').forEach(b => {
@@ -1057,8 +1060,9 @@
     if (!btn) return;
     elResultados.hidden = true;
     const nombre = btn.dataset.nombre || 'Destino';
+    const ciudad = btn.dataset.ciudad || '';
     elDestino.value = nombre;
-    await fijarDestino(Number(btn.dataset.lat), Number(btn.dataset.lon), nombre);
+    await fijarDestino(Number(btn.dataset.lat), Number(btn.dataset.lon), nombre, ciudad);
     // En cámara/3D, elegir destino arranca la guía sin un segundo toque.
     if (rutaActiva() && (vistaArActiva || vista3dActiva) && !navegando) alternarNavegacion();
   });
@@ -1201,15 +1205,20 @@
     await calcularRuta(destinoLat, destinoLon, origen);
   }
 
-  async function fijarDestino(lat, lon, nombre = '') {
+  async function fijarDestino(lat, lon, nombre = '', ciudad = '') {
     if (!mapa) return;
     nombreDestino = nombre || nombreDestino || 'Destino';
+    // El geocodificador ya sabe a qué municipio pertenece el destino. Se guarda
+    // como respaldo para el cartel de entrada si el reverse geocoding falla.
+    ciudadDestino = ciudad || '';
     destinoCoord = { lat, lon };
     origenRuta = null;
     alternativas = [];
     seleccion = 0;
     gasolineras3d = [];
     gasolinerasError = '';
+    localidad3d = null;
+    localidadAvisada3d = '';
     panelGas3d = false;
     panelAvisos3d = false;
     limites = [];
@@ -1455,10 +1464,18 @@
   // Salida rápida de una navegación activa: cancela la ruta, cierra 3D/ADAS,
   // deja el buscador a la vista y selecciona la dirección para corregirla.
   function salirNavegacion() {
+    const estabaEn3d = vista3dActiva;
+    const estabaEnAr = vistaArActiva;
     if (vistaArActiva && typeof detenerAr === 'function') detenerAr();
     if (vista3dActiva && typeof detener3d === 'function') detener3d();
     if (navegando) alternarNavegacion(true);
     elPanel.hidden = !rutaActiva();
+    // Antes de iniciar ruta, el botón del modo inmersivo sirve para volver al
+    // mapa; no tiene sentido anunciar una «navegación cancelada» que no existía.
+    if (!navegando && (estabaEn3d || estabaEnAr)) {
+      avisar(estabaEn3d ? 'Vista 3D cerrada. Vuelves al mapa.' : 'ADAS cerrado. Vuelves al mapa.', 'info', 2400);
+      return true;
+    }
     if (elResultados) elResultados.hidden = true;
     if (elDestino) {
       elDestino.focus();
@@ -1775,10 +1792,19 @@
   let ultimoFrame3d = 0;
   let trazado3d = [];
   let modoNoche3d = false;
+  let etiquetaSalir3d = '';
+  // null = sigue el tema del mapa; true/false = el conductor lo ha forzado
+  // con el botón sol/luna del propio modo 3D.
+  let modoNoche3dManual = null;
   let tipoVia3d = 'carretera';
   let tipoVia3dAnterior = '';
   let carrilGuiaOffset3d = 0.25;
+  let carrilTexto3d = 'Carril único';
   let mostrarFlechasCarril3d = false;
+  let localidad3d = null;
+  let localidad3dConsultando = false;
+  let localidad3dUltimoIntento = 0;
+  let localidadAvisada3d = '';
   let radarProximo3d = null;
   let radarDistancia3d = Infinity;
   let avisoToast3d = '';
@@ -1794,6 +1820,7 @@
 
   const CLAVE_GAS_3D = 'dm_ruta_gasolineras_guardadas';
   const CLAVE_AVISOS_3D = 'dm_ruta_avisos_guardados';
+  const CLAVE_LOCALIDAD_3D = 'dm_ruta_localidades_3d';
 
   function leerLista3d(clave) {
     try {
@@ -1822,6 +1849,105 @@
     if (ctx3d.measureText(t).width <= ancho) return t;
     while (t.length > 3 && ctx3d.measureText(`${t}…`).width > ancho) t = t.slice(0, -1);
     return `${t.trim()}…`;
+  }
+
+  // ---------------------------------------------------- localidad real del 3D
+  // La localidad se consulta al servidor y se cachea en el móvil. Es un dato
+  // auxiliar: si falla la red, el 3D sigue funcionando con el cartel genérico.
+  function leerLocalidades3d() {
+    try {
+      const v = JSON.parse(localStorage.getItem(CLAVE_LOCALIDAD_3D) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (_e) { return []; }
+  }
+
+  function guardarLocalidad3d(loc, lat, lon) {
+    if (!loc?.nombre) return;
+    const lista = leerLocalidades3d()
+      .filter(x => !(Number.isFinite(x.lat) && distancia(lat, lon, x.lat, x.lon) < 1200))
+      .slice(0, 30);
+    lista.unshift({ ...loc, lat, lon, ts: Date.now() });
+    try { localStorage.setItem(CLAVE_LOCALIDAD_3D, JSON.stringify(lista)); } catch (_e) { /* sin espacio */ }
+  }
+
+  function localidadGuardada3d(lat, lon) {
+    const ahora = Date.now();
+    const hit = leerLocalidades3d().find(x => x?.nombre && Number.isFinite(x.lat)
+      && ahora - Number(x.ts || 0) < 30 * 24 * 60 * 60 * 1000
+      && distancia(lat, lon, x.lat, x.lon) < 1200);
+    // Se marca como recién consultada: el dato sigue siendo válido aunque se
+    // leyera del almacenamiento, y así el aviso de entrada puede usarlo.
+    return hit ? { ...hit, ts: ahora } : null;
+  }
+
+  function fijarLocalidad3d(loc, lat, lon) {
+    localidad3d = { ...loc, lat, lon, ts: Date.now() };
+    guardarLocalidad3d(loc, lat, lon);
+    const enPoblacion = tipoVia3d === 'pueblo' || tipoVia3d === 'ciudad';
+    if (enPoblacion && loc?.nombre && localidadAvisada3d !== loc.nombre) {
+      avisoToast3d = `Entrando en ${loc.nombre}`;
+      avisoToast3dHasta = performance.now() + 4400;
+      localidadAvisada3d = loc.nombre;
+    }
+  }
+
+  function actualizarLocalidad3d() {
+    if (!ultimaPos || !navegando) return;
+    const lat = ultimaPos.lat;
+    const lon = ultimaPos.lon;
+    if (localidad3d && distancia(lat, lon, localidad3d.lat, localidad3d.lon) < 1200) return;
+    if (localidad3dConsultando || Date.now() - localidad3dUltimoIntento < 4500) return;
+    localidad3dUltimoIntento = Date.now();
+    const guardada = localidadGuardada3d(lat, lon);
+    if (guardada) { fijarLocalidad3d(guardada, guardada.lat, guardada.lon); return; }
+    localidad3dConsultando = true;
+    const control = new AbortController();
+    const temporizador = setTimeout(() => control.abort(), 6500);
+    fetch(`/api/ruta/localidad?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`, { signal: control.signal })
+      .then(async r => {
+        const datos = await r.json().catch(() => ({}));
+        if (!r.ok) return null;
+        return datos.localidad?.nombre ? datos.localidad : null;
+      })
+      .then(loc => { if (loc) fijarLocalidad3d(loc, lat, lon); })
+      .catch(() => { /* sin nombre: el cartel sigue con el texto genérico */ })
+      .finally(() => { clearTimeout(temporizador); localidad3dConsultando = false; });
+  }
+
+  function localidadVisible3d() {
+    if (!localidad3d?.nombre || !ultimaPos) return null;
+    // Solo se enseña una localidad cercana: si venimos de otro pueblo, su
+    // nombre no debe quedarse en el cartel hasta que llegue el dato nuevo.
+    if (distancia(ultimaPos.lat, ultimaPos.lon, localidad3d.lat, localidad3d.lon) > 2500) return null;
+    return localidad3d;
+  }
+
+  function localidadFresca3d() {
+    const loc = localidadVisible3d();
+    if (!loc || Date.now() - Number(loc.ts || 0) > 2 * 60 * 1000) return null;
+    if (distancia(ultimaPos.lat, ultimaPos.lon, loc.lat, loc.lon) > 1200) return null;
+    return loc;
+  }
+
+  function nombrePoblacion3d() {
+    const loc = localidadVisible3d();
+    if (loc?.nombre) return loc.nombre;
+    // Respaldo: si el destino está dentro del mismo municipio, el geocodificador
+    // ya nos dio su ciudad al elegirlo.
+    if (ciudadDestino && destinoCoord && ultimaPos
+      && distancia(ultimaPos.lat, ultimaPos.lon, destinoCoord.lat, destinoCoord.lon) < 6000) {
+      return ciudadDestino;
+    }
+    return '';
+  }
+
+  function nombrePuerto3d() {
+    const loc = localidadVisible3d();
+    if (loc?.puerto) return loc.puerto;
+    const ruta = rutaActiva();
+    const s = ruta?.steps?.[Math.max(0, paso)] || ruta?.steps?.[0];
+    const nombre = String(s?.name || '');
+    return /\b(puerto|coll|sierra|mirador|desfiladero)\b/i.test(nombre) ? nombre : '';
   }
 
   function indiceActual3d() {
@@ -2011,15 +2137,42 @@
     };
   }
 
-  function panel3d(x, y, ancho, alto, radio = 14, alpha = 0.86) {
-    ctx3d.fillStyle = `rgba(10, 13, 18, ${alpha})`;
-    ctx3d.beginPath();
-    if (ctx3d.roundRect) ctx3d.roundRect(x, y, ancho, alto, radio);
-    else ctx3d.rect(x, y, ancho, alto);
+  function panel3d(x, y, ancho, alto, radio = 14, alpha = 0.86, acento = null) {
+    const traza = () => {
+      ctx3d.beginPath();
+      if (ctx3d.roundRect) ctx3d.roundRect(x, y, ancho, alto, radio);
+      else ctx3d.rect(x, y, ancho, alto);
+    };
+    // Cristal oscuro con degradado vertical: da profundidad sin usar blur,
+    // que en móviles de gama media cuesta más que rellenar dos formas.
+    const fondo = ctx3d.createLinearGradient(0, y, 0, y + alto);
+    fondo.addColorStop(0, `rgba(21, 29, 39, ${Math.min(0.99, alpha + 0.07)})`);
+    fondo.addColorStop(0.52, `rgba(9, 14, 20, ${alpha})`);
+    fondo.addColorStop(1, `rgba(4, 8, 12, ${Math.min(1, alpha + 0.09)})`);
+    ctx3d.fillStyle = fondo;
+    traza();
     ctx3d.fill();
-    ctx3d.strokeStyle = 'rgba(255,255,255,.09)';
+    const brillo = ctx3d.createLinearGradient(0, y, 0, y + alto * 0.42);
+    brillo.addColorStop(0, 'rgba(255,255,255,.10)');
+    brillo.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx3d.fillStyle = brillo;
+    traza();
+    ctx3d.fill();
+    ctx3d.strokeStyle = 'rgba(255,255,255,.13)';
     ctx3d.lineWidth = 1;
+    traza();
     ctx3d.stroke();
+    if (acento) {
+      ctx3d.save();
+      traza();
+      ctx3d.clip();
+      const barra = ctx3d.createLinearGradient(0, y, 0, y + alto);
+      barra.addColorStop(0, acento);
+      barra.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx3d.fillStyle = barra;
+      ctx3d.fillRect(x, y + alto * 0.10, Math.max(2.6, alto * 0.034), alto * 0.80);
+      ctx3d.restore();
+    }
   }
 
   function dibujarIconoGiro3d(x, y, tipo, color = '#f8fafc', escala = 1) {
@@ -2225,6 +2378,26 @@
       ? ['#0c211b', '#0e261e', '#0a1e19', '#102a21', '#0d241c', '#112c23']
       : ['#69845a', '#6e8a5f', '#638052', '#738e62', '#6b875a', '#668455'];
 
+    // Sombras de nubes sobre el campo: manchas muy suaves que rompen el
+    // degradado uniforme del suelo y dan sensación de cielo amplio.
+    if (!modoNoche3d) {
+      ctx3d.save();
+      for (let k = 0; k < 3; k += 1) {
+        const sx = w * (0.20 + k * 0.31);
+        const sy = horizonte + (h - horizonte) * (0.16 + k * 0.075);
+        const rx = w * (0.24 - k * 0.035);
+        const ry = h * (0.045 + k * 0.012);
+        const g = ctx3d.createRadialGradient(sx, sy, 0, sx, sy, rx);
+        g.addColorStop(0, 'rgba(24,40,27,.10)');
+        g.addColorStop(1, 'rgba(24,40,27,0)');
+        ctx3d.fillStyle = g;
+        ctx3d.beginPath();
+        ctx3d.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+        ctx3d.fill();
+      }
+      ctx3d.restore();
+    }
+
     // Colinas suaves detrás del primer plano.
     for (let k = 0; k < 3; k += 1) {
       const cx = w * (0.12 + k * 0.39);
@@ -2354,6 +2527,138 @@
     }
   }
 
+  // Bandada lejana: tres trazos por ave y deriva lenta. Aporta vida al cielo
+  // sin añadir objetos 3D ni coste de render apreciable.
+  function dibujarAves3d(w, horizonte) {
+    if (modoNoche3d) return;
+    const t = (ultimoFrame3d || performance.now()) * 0.001;
+    const aves = [
+      [0.16, 0.58, 1.00, 0.00],
+      [0.21, 0.50, 0.78, 0.45],
+      [0.26, 0.66, 0.66, 0.95],
+      [0.64, 0.46, 0.86, 1.60],
+      [0.70, 0.56, 0.62, 2.10]
+    ];
+    ctx3d.save();
+    ctx3d.strokeStyle = 'rgba(38,58,74,.62)';
+    ctx3d.lineCap = 'round';
+    for (const [px, py, esc, fase] of aves) {
+      const x = ((px * w + t * 5.5) % (w + 60)) - 30;
+      const y = horizonte * py + Math.sin(t * 0.7 + fase) * 3;
+      const r = Math.max(2.2, Math.min(5.2, w * 0.008)) * esc;
+      ctx3d.lineWidth = Math.max(0.8, r * 0.28);
+      ctx3d.beginPath();
+      ctx3d.moveTo(x - r, y);
+      ctx3d.quadraticCurveTo(x - r * 0.42, y - r * 0.72, x, y - r * 0.12);
+      ctx3d.quadraticCurveTo(x + r * 0.42, y - r * 0.72, x + r, y);
+      ctx3d.stroke();
+    }
+    ctx3d.restore();
+  }
+
+  // Aldea lejana en las vías interurbanas: tejados, casas encaladas y una
+  // torre de iglesia. Va desaturada para integrarse en la bruma.
+  function dibujarAldeaLejana3d(w, horizonte) {
+    if (modoNoche3d) return;
+    const bx = w * 0.20;
+    const base = horizonte - 1;
+    const u = Math.max(0.7, Math.min(1.4, w / 390));
+    ctx3d.save();
+    ctx3d.globalAlpha = 0.58;
+    const casas = [
+      [-46, 8, 13], [-30, 6, 10], [-14, 9, 12], [4, 7, 11], [21, 8, 13], [38, 5, 9]
+    ];
+    for (const [dx, an, al] of casas) {
+      const x = bx + dx * u;
+      ctx3d.fillStyle = '#d9d2c0';
+      ctx3d.fillRect(x - an * u / 2, base - al * u, an * u, al * u);
+      ctx3d.fillStyle = '#9b6b52';
+      ctx3d.beginPath();
+      ctx3d.moveTo(x - an * u * 0.58, base - al * u);
+      ctx3d.lineTo(x, base - al * u - 4 * u);
+      ctx3d.lineTo(x + an * u * 0.58, base - al * u);
+      ctx3d.closePath();
+      ctx3d.fill();
+    }
+    const tx = bx - 2 * u;
+    ctx3d.fillStyle = '#e5ddc9';
+    ctx3d.fillRect(tx - 3.4 * u, base - 27 * u, 6.8 * u, 27 * u);
+    ctx3d.fillStyle = '#8f6049';
+    ctx3d.beginPath();
+    ctx3d.moveTo(tx - 4.4 * u, base - 27 * u);
+    ctx3d.lineTo(tx, base - 33 * u);
+    ctx3d.lineTo(tx + 4.4 * u, base - 27 * u);
+    ctx3d.closePath();
+    ctx3d.fill();
+    ctx3d.fillStyle = 'rgba(72,88,92,.55)';
+    ctx3d.fillRect(tx - 1.2 * u, base - 24 * u, 2.4 * u, 4 * u);
+    ctx3d.restore();
+  }
+
+  // Matas y flores del arcén: rompen la línea de hierba y acercan el detalle
+  // al primer plano sin dibujar geometría compleja.
+  function dibujarHierba3d(x, base, alto, semilla = 0) {
+    const noche = modoNoche3d;
+    const n = 4 + (semilla % 3);
+    ctx3d.save();
+    ctx3d.lineCap = 'round';
+    for (let i = 0; i < n; i += 1) {
+      const dx = ((semilla * 7 + i * 13) % 9 - 4) * alto * 0.16;
+      const h = alto * (0.42 + ((semilla + i * 5) % 7) / 12);
+      const inclina = ((semilla + i) % 2 ? 1 : -1) * alto * 0.12;
+      ctx3d.strokeStyle = noche
+        ? (i % 2 ? 'rgba(36,78,55,.9)' : 'rgba(25,62,45,.9)')
+        : (i % 2 ? 'rgba(74,122,62,.92)' : 'rgba(102,143,69,.9)');
+      ctx3d.lineWidth = Math.max(0.7, alto * 0.055);
+      ctx3d.beginPath();
+      ctx3d.moveTo(x + dx, base);
+      ctx3d.quadraticCurveTo(x + dx + inclina * 0.3, base - h * 0.6, x + dx + inclina, base - h);
+      ctx3d.stroke();
+    }
+    if (semilla % 4 === 0) {
+      const fx = x + (((semilla * 11) % 7) - 3) * alto * 0.14;
+      const fy = base - alto * 0.72;
+      ctx3d.fillStyle = noche ? 'rgba(196,210,214,.55)' : 'rgba(247,242,203,.92)';
+      ctx3d.beginPath(); ctx3d.arc(fx, fy, Math.max(0.7, alto * 0.07), 0, Math.PI * 2); ctx3d.fill();
+      ctx3d.fillStyle = noche ? 'rgba(150,170,178,.5)' : 'rgba(232,190,80,.9)';
+      ctx3d.beginPath(); ctx3d.arc(fx, fy, Math.max(0.35, alto * 0.03), 0, Math.PI * 2); ctx3d.fill();
+    }
+    ctx3d.restore();
+  }
+
+  function dibujarRoca3d(x, base, alto, semilla = 0) {
+    const an = alto * 0.92;
+    const luz = ctx3d.createLinearGradient(x - an * 0.5, base - alto, x + an * 0.5, base);
+    luz.addColorStop(0, modoNoche3d ? '#3c4a4c' : '#a7a89b');
+    luz.addColorStop(0.55, modoNoche3d ? '#2b373a' : '#85887d');
+    luz.addColorStop(1, modoNoche3d ? '#1c272a' : '#62685f');
+    ctx3d.fillStyle = luz;
+    ctx3d.beginPath();
+    ctx3d.moveTo(x - an * 0.5, base);
+    ctx3d.lineTo(x - an * (0.28 + (semilla % 3) * 0.06), base - alto * 0.78);
+    ctx3d.lineTo(x + an * 0.08, base - alto);
+    ctx3d.lineTo(x + an * 0.42, base - alto * 0.52);
+    ctx3d.lineTo(x + an * 0.5, base);
+    ctx3d.closePath();
+    ctx3d.fill();
+    ctx3d.fillStyle = modoNoche3d ? 'rgba(160,180,180,.10)' : 'rgba(255,255,232,.22)';
+    ctx3d.beginPath();
+    ctx3d.moveTo(x - an * 0.26, base - alto * 0.74);
+    ctx3d.lineTo(x + an * 0.06, base - alto * 0.94);
+    ctx3d.lineTo(x - an * 0.02, base - alto * 0.46);
+    ctx3d.closePath();
+    ctx3d.fill();
+  }
+
+  function dibujarVineta3d(w, h) {
+    const v = ctx3d.createRadialGradient(w / 2, h * 0.48, Math.min(w, h) * 0.30, w / 2, h * 0.48, Math.max(w, h) * 0.72);
+    v.addColorStop(0, 'rgba(2,6,10,0)');
+    v.addColorStop(0.72, 'rgba(2,6,10,0.06)');
+    v.addColorStop(1, modoNoche3d ? 'rgba(2,6,10,0.34)' : 'rgba(8,12,16,0.22)');
+    ctx3d.fillStyle = v;
+    ctx3d.fillRect(0, 0, w, h);
+  }
+
   function dibujarFondoDetalle3d(w, h, horizonte, tipo) {
     const noche = modoNoche3d;
     const cielo = ctx3d.createLinearGradient(0, 0, 0, horizonte);
@@ -2382,7 +2687,7 @@
       }
       ctx3d.globalAlpha = 1;
       const lunaX = w * 0.75;
-      const lunaY = horizonte * 0.28;
+      const lunaY = horizonte * 0.58;
       const haloLuna = ctx3d.createRadialGradient(lunaX, lunaY, 0, lunaX, lunaY, h * 0.26);
       haloLuna.addColorStop(0, 'rgba(205,228,255,.34)');
       haloLuna.addColorStop(0.4, 'rgba(160,198,230,.12)');
@@ -2395,7 +2700,7 @@
       ctx3d.beginPath(); ctx3d.arc(lunaX + h * 0.008, lunaY - h * 0.006, Math.max(2, h * 0.006), 0, Math.PI * 2); ctx3d.fill();
     } else {
       const solX = w * 0.76;
-      const solY = horizonte * 0.27;
+      const solY = horizonte * 0.62;
       const halo = ctx3d.createRadialGradient(solX, solY, 0, solX, solY, h * 0.42);
       halo.addColorStop(0, 'rgba(255,248,210,.95)');
       halo.addColorStop(0.18, 'rgba(255,230,158,.48)');
@@ -2409,10 +2714,10 @@
 
     // Nubes con deriva lenta y varias alturas; nada de óvalos repetidos.
     const nubes = [
-      [0.06, 0.13, 1.05, 0.48],
-      [0.32, 0.22, 0.72, 0.34],
-      [0.55, 0.11, 1.35, 0.40],
-      [0.82, 0.26, 0.90, 0.30]
+      [0.06, 0.46, 1.05, 0.48],
+      [0.32, 0.62, 0.72, 0.34],
+      [0.55, 0.40, 1.35, 0.40],
+      [0.82, 0.58, 0.90, 0.30]
     ];
     for (let i = 0; i < nubes.length; i += 1) {
       const [px, py, esc, alpha] = nubes[i];
@@ -2420,6 +2725,7 @@
       const x = ((px * w + drift) % (w + 220)) - 110;
       dibujarNube3d(x, horizonte * py, w * 0.16 * esc, noche ? alpha * 0.45 : alpha);
     }
+    dibujarAves3d(w, horizonte);
 
     if (tipo === 'montana') {
       perfil3d(w, horizonte, horizonte - h * 0.008, h * 0.15, 1.4, noche ? '#173240' : '#7d9aa0', 0.58);
@@ -2439,6 +2745,7 @@
     }
 
     dibujarSkyline3d(w, horizonte, tipo);
+    if (tipo !== 'ciudad' && tipo !== 'pueblo') dibujarAldeaLejana3d(w, horizonte);
 
     const suelo = ctx3d.createLinearGradient(0, horizonte, 0, h);
     if (noche) {
@@ -2764,6 +3071,12 @@
         if (n % 2 === 0) {
           dibujarArbol3d(p.x - lado * (p.ancho / 2 + (2.2 + (n % 3) * 0.7) * p.escala), base, alto * 0.7, 'montana');
         }
+        if (n % 3 === 0) {
+          dibujarHierba3d(p.x + lado * (p.ancho / 2 + 1.1 * p.escala), base, Math.min(h * 0.035, 1.4 * p.escala), n);
+        }
+        if (n % 7 === 0) {
+          dibujarRoca3d(p.x - lado * (p.ancho / 2 + 1.8 * p.escala), base, Math.min(h * 0.08, 2.1 * p.escala), n);
+        }
         if (n % 11 === 0) {
           ctx3d.fillStyle = modoNoche3d ? '#202b31' : '#9b927f';
           ctx3d.beginPath();
@@ -2819,11 +3132,17 @@
           ctx3d.fillStyle = halo;
           ctx3d.beginPath(); ctx3d.arc(xl + lado * 1.6 * p.escala, base - alt, 1.9 * p.escala, 0, Math.PI * 2); ctx3d.fill();
         }
+        if (n % 2 === 0) {
+          dibujarHierba3d(p.x - lado * (p.ancho / 2 + 0.9 * p.escala), base, Math.min(h * 0.028, 1.1 * p.escala), n);
+        }
       } else {
         const alto = Math.min(h * 0.24, (4.8 + (n % 4) * 1.4) * p.escala);
         dibujarArbol3d(x, base, alto, 'carretera');
         if (n % 2 === 0) {
           dibujarArbol3d(p.x - lado * (p.ancho / 2 + (2.0 + (n % 3) * 0.7) * p.escala), base, alto * 0.7, 'carretera');
+        }
+        if (n % 2 === 0) {
+          dibujarHierba3d(p.x + lado * (p.ancho / 2 + 1.0 * p.escala), base, Math.min(h * 0.032, 1.3 * p.escala), n);
         }
         if (n % 13 === 0) {
           ctx3d.strokeStyle = modoNoche3d ? 'rgba(110,95,70,.7)' : 'rgba(139,122,91,.72)';
@@ -2871,9 +3190,121 @@
     }
   }
 
+  // Carril recomendado. En autovía se puede elegir entre los tres carriles
+  // pintados; en una calzada convencional solo hay uno por sentido, así que
+  // nunca se manda al carril izquierdo (sería el del tráfico de frente).
+  function pasoGuia3d() {
+    const ruta = rutaActiva();
+    if (!ruta?.steps?.length) return null;
+    let idx = Math.max(0, Math.min(ruta.steps.length - 1, paso));
+    if (ruta.steps[idx]?.type === 'depart' && ruta.steps[idx + 1]) idx += 1;
+    return { s: ruta.steps[idx], idx };
+  }
+
+  function carrilesGuia3d() {
+    const s = pasoGuia3d()?.s;
+    const mod = String(s?.modifier || '').toLowerCase();
+    const tipo = String(s?.type || '').toLowerCase();
+    const esSalida = tipo === 'off ramp' || tipo === 'exit' || tipo === 'fork';
+    const esRotonda = tipo === 'roundabout' || tipo === 'rotary';
+    if (tipoVia3d === 'autovia') {
+      const offsets = [-0.25, 0.02, 0.25];
+      if (/left/.test(mod)) return { offsets, activo: -0.25, texto: 'Carril izquierdo', n: 3 };
+      if (/right/.test(mod) || esSalida) {
+        return { offsets, activo: 0.25, texto: esSalida ? 'Carril de salida' : 'Carril derecho', n: 3 };
+      }
+      if (esRotonda) return { offsets, activo: 0.25, texto: 'Carril derecho', n: 3 };
+      return { offsets, activo: 0.02, texto: 'Carril central', n: 3 };
+    }
+    return {
+      offsets: [0.25],
+      activo: 0.25,
+      texto: esSalida ? 'Carril de salida' : 'Carril único',
+      n: 1
+    };
+  }
+
+  // La guía arranca en el carril actual y se desplaza al carril recomendado en
+  // los primeros metros. Así se ve el cambio de carril antes de la maniobra.
+  function offsetGuia3d(s, activo = carrilGuiaOffset3d) {
+    const t = Math.max(0, Math.min(1, (Number(s) - 6) / 30));
+    const suave = t * t * (3 - 2 * t);
+    return 0.25 + (activo - 0.25) * suave;
+  }
+
+  function direccionManiobra3d() {
+    const s = pasoGuia3d()?.s;
+    const tipo = String(s?.type || '').toLowerCase();
+    const mod = String(s?.modifier || '').toLowerCase();
+    if (tipo === 'roundabout' || tipo === 'rotary') return 'roundabout';
+    if (tipo === 'off ramp' || tipo === 'exit' || tipo === 'fork') return 'exit';
+    if (/left/.test(mod)) return 'left';
+    if (/right/.test(mod)) return 'right';
+    return 'straight';
+  }
+
+  function dibujarFlechaSuelo3d(x, y, size, direccion, color, alpha = 1, glow = 0) {
+    ctx3d.save();
+    ctx3d.translate(x, y);
+    ctx3d.strokeStyle = color;
+    ctx3d.fillStyle = color;
+    ctx3d.globalAlpha = alpha;
+    ctx3d.lineWidth = Math.max(1.4, size * 0.15);
+    ctx3d.lineCap = 'round';
+    ctx3d.lineJoin = 'round';
+    if (glow) { ctx3d.shadowColor = '#2cc8ee'; ctx3d.shadowBlur = glow; }
+    const l = size;
+    ctx3d.beginPath();
+    if (direccion === 'left') {
+      ctx3d.moveTo(l * 0.20, l * 0.70);
+      ctx3d.lineTo(l * 0.20, l * 0.02);
+      ctx3d.quadraticCurveTo(l * 0.20, -l * 0.34, -l * 0.12, -l * 0.34);
+      ctx3d.lineTo(-l * 0.40, -l * 0.34);
+      ctx3d.moveTo(-l * 0.16, -l * 0.62);
+      ctx3d.lineTo(-l * 0.48, -l * 0.34);
+      ctx3d.lineTo(-l * 0.16, -l * 0.06);
+    } else if (direccion === 'right') {
+      ctx3d.moveTo(-l * 0.20, l * 0.70);
+      ctx3d.lineTo(-l * 0.20, l * 0.02);
+      ctx3d.quadraticCurveTo(-l * 0.20, -l * 0.34, l * 0.12, -l * 0.34);
+      ctx3d.lineTo(l * 0.40, -l * 0.34);
+      ctx3d.moveTo(l * 0.16, -l * 0.62);
+      ctx3d.lineTo(l * 0.48, -l * 0.34);
+      ctx3d.lineTo(l * 0.16, -l * 0.06);
+    } else if (direccion === 'exit') {
+      ctx3d.moveTo(-l * 0.12, l * 0.70);
+      ctx3d.lineTo(-l * 0.12, l * 0.02);
+      ctx3d.quadraticCurveTo(-l * 0.12, -l * 0.30, l * 0.18, -l * 0.38);
+      ctx3d.lineTo(l * 0.40, -l * 0.44);
+      ctx3d.moveTo(l * 0.15, -l * 0.70);
+      ctx3d.lineTo(l * 0.50, -l * 0.44);
+      ctx3d.lineTo(l * 0.24, -l * 0.14);
+    } else if (direccion === 'roundabout') {
+      ctx3d.arc(0, 0, l * 0.34, Math.PI * 0.78, Math.PI * 2.10);
+      ctx3d.stroke();
+      ctx3d.beginPath();
+      ctx3d.moveTo(l * 0.10, -l * 0.55);
+      ctx3d.lineTo(l * 0.40, -l * 0.30);
+      ctx3d.lineTo(l * 0.12, -l * 0.08);
+    } else {
+      ctx3d.moveTo(0, l * 0.70);
+      ctx3d.lineTo(0, -l * 0.42);
+      ctx3d.moveTo(-l * 0.34, -l * 0.10);
+      ctx3d.lineTo(0, -l * 0.52);
+      ctx3d.lineTo(l * 0.34, -l * 0.10);
+    }
+    ctx3d.stroke();
+    ctx3d.restore();
+  }
+
   function dibujarCalzadaDetalle3d(w, h, horizonte, tipo) {
     const pts = trazado3d;
     if (pts.length < 3) return;
+    const guiaCarril = carrilesGuia3d();
+    const activo = guiaCarril.activo;
+    carrilGuiaOffset3d = activo;
+    carrilTexto3d = guiaCarril.texto;
+    mostrarFlechasCarril3d = Boolean(navegando && rutaActiva());
     ctx3d.save();
     ctx3d.lineJoin = 'round';
     const banda = (extra, color) => {
@@ -2997,20 +3428,23 @@
       }
     }
 
-    // Relleno tenue del carril derecho: refuerza que el coche va dentro de las
-    // dos líneas y no en el eje central de la calzada.
+    // Relleno tenue del carril recomendado: se mueve con la guía para que el
+    // carril iluminado sea siempre el que hay que seguir.
+    const laneHalf = guiaCarril.n > 1 ? 0.125 : 0.245;
     ctx3d.save();
     ctx3d.beginPath();
     pts.forEach((p, i) => {
-      const x = p.x + 0.045 * p.ancho;
+      const centro = offsetGuia3d(p.s, activo);
+      const x = p.x + (centro - laneHalf) * p.ancho;
       if (i) ctx3d.lineTo(x, p.y); else ctx3d.moveTo(x, p.y);
     });
     for (let i = pts.length - 1; i >= 0; i -= 1) {
       const p = pts[i];
-      ctx3d.lineTo(p.x + 0.455 * p.ancho, p.y);
+      const centro = offsetGuia3d(p.s, activo);
+      ctx3d.lineTo(p.x + (centro + laneHalf) * p.ancho, p.y);
     }
     ctx3d.closePath();
-    ctx3d.fillStyle = modoNoche3d ? 'rgba(51,211,242,.045)' : 'rgba(51,211,242,.035)';
+    ctx3d.fillStyle = modoNoche3d ? 'rgba(51,211,242,.115)' : 'rgba(51,211,242,.085)';
     ctx3d.fill();
     ctx3d.restore();
 
@@ -3031,15 +3465,15 @@
       }
       ctx3d.beginPath();
       pts.forEach((p, i) => {
-        const x = p.x + 0.25 * p.ancho;
+        const x = p.x + offsetGuia3d(p.s, activo) * p.ancho;
         if (i) ctx3d.lineTo(x, p.y); else ctx3d.moveTo(x, p.y);
       });
       ctx3d.stroke();
       ctx3d.restore();
     };
-    guia(Math.min(18, Math.max(7, escalaRef * 0.26)), 'rgba(34,211,238,.12)', 22, null, 0.9);
-    guia(Math.min(6, Math.max(2.2, escalaRef * 0.09)), 'rgba(97,235,255,.86)', 12, [19, 15], 0.95);
-    guia(Math.min(2.2, Math.max(1.1, escalaRef * 0.035)), 'rgba(235,253,255,.9)', 4, [19, 15], 0.9);
+    guia(Math.min(20, Math.max(8, escalaRef * 0.30)), 'rgba(34,211,238,.14)', 24, null, 0.9);
+    guia(Math.min(7, Math.max(2.4, escalaRef * 0.10)), 'rgba(97,235,255,.90)', 13, [19, 15], 0.96);
+    guia(Math.min(2.4, Math.max(1.2, escalaRef * 0.038)), 'rgba(235,253,255,.92)', 4, [19, 15], 0.9);
 
     // Guardarraíl metálico con postes y placas reflectantes.
     if (tipo !== 'ciudad' && tipo !== 'pueblo') {
@@ -3075,69 +3509,53 @@
     }
     ctx3d.restore();
 
-    // Flechas de carril recomendado: solo se pintan cuando la próxima maniobra
-    // exige un cambio de carril, para no saturar el asfalto en recto.
-    if (mostrarFlechasCarril3d) {
-      for (let i = 8; i < pts.length; i += 6) {
-        const p = pts[i];
-        if (p.escala < 4) continue;
-        const x = p.x + carrilGuiaOffset3d * p.ancho;
-        const y = p.y;
-        const size = Math.max(4, Math.min(14, p.escala * 0.18));
-        ctx3d.save();
-        ctx3d.strokeStyle = 'rgba(255,255,255,.82)';
-        ctx3d.lineWidth = Math.max(1.2, size * 0.12);
-        ctx3d.lineCap = 'round';
-        ctx3d.beginPath();
-        ctx3d.moveTo(x, y + size * 0.65);
-        ctx3d.lineTo(x, y - size * 0.65);
-        ctx3d.moveTo(x - size * 0.4, y - size * 0.25);
-        ctx3d.lineTo(x, y - size * 0.65);
-        ctx3d.lineTo(x + size * 0.4, y - size * 0.25);
-        ctx3d.stroke();
-        ctx3d.restore();
-      }
-    }
-
-    dibujarFlechasDetalle3d(w, h);
+    dibujarFlechasDetalle3d(w, h, guiaCarril);
   }
 
-  function dibujarFlechasDetalle3d(w, h) {
-    const sMax = Math.min(96, trazado3d[trazado3d.length - 1]?.s || 96);
-    const pulso = 0.72 + 0.28 * Math.sin((ultimoFrame3d || performance.now()) * 0.003);
-    for (let s = 9; s <= sMax; s += 14) {
+  function dibujarFlechasDetalle3d(w, h, guia = carrilesGuia3d()) {
+    if (!navegando || !mostrarFlechasCarril3d) return;
+    const sMax = Math.min(174, trazado3d[trazado3d.length - 1]?.s || 174);
+    const pulso = 0.78 + 0.22 * Math.sin((ultimoFrame3d || performance.now()) * 0.003);
+    const direccion = direccionManiobra3d();
+    const pasoFlecha = guia.n > 1 ? 24 : 28;
+    // La primera flecha va cerca del coche: sale del carril actual y apunta
+    // hacia el carril recomendado antes de que la línea termine de desplazarse.
+    const sInicio = 10;
+    let indice = 0;
+    for (let s = sInicio; s <= sMax; s += pasoFlecha) {
       const p = puntoPorS3d(s);
-      const q = puntoPorS3d(s + 5);
-      if (!p || !q || p.escala < 1.6) continue;
-      const ang = Math.atan2(q.x - p.x, -(q.y - p.y));
-      const half = Math.min(24, Math.max(3.4, p.ancho * 0.105));
-      const len = Math.min(32, Math.max(5, p.ancho * 0.14));
-      const cerca = Math.min(1, Math.max(0.32, p.escala / 18));
-      ctx3d.save();
-      ctx3d.translate(p.x + p.ancho * 0.25, p.y);
-      ctx3d.rotate(ang);
-      ctx3d.globalAlpha = (0.28 + cerca * 0.68) * pulso;
-      // Halo exterior y trazo interior: se ve sobre asfalto claro y oscuro.
-      ctx3d.strokeStyle = 'rgba(34,211,238,.22)';
-      ctx3d.shadowColor = '#20c9f0';
-      ctx3d.shadowBlur = Math.max(2, p.ancho * 0.035);
-      ctx3d.lineWidth = Math.min(9, Math.max(4, p.ancho * 0.045));
-      ctx3d.lineCap = 'round';
-      ctx3d.lineJoin = 'round';
-      ctx3d.beginPath();
-      ctx3d.moveTo(-half, len * 0.55);
-      ctx3d.lineTo(0, -len * 0.45);
-      ctx3d.lineTo(half, len * 0.55);
-      ctx3d.stroke();
-      ctx3d.shadowBlur = 0;
-      ctx3d.strokeStyle = modoNoche3d ? 'rgba(151,244,255,.98)' : 'rgba(222,253,255,.98)';
-      ctx3d.lineWidth = Math.min(4.4, Math.max(1.8, p.ancho * 0.022));
-      ctx3d.beginPath();
-      ctx3d.moveTo(-half, len * 0.55);
-      ctx3d.lineTo(0, -len * 0.45);
-      ctx3d.lineTo(half, len * 0.55);
-      ctx3d.stroke();
-      ctx3d.restore();
+      if (!p || p.escala < 1.8) { indice += 1; continue; }
+      const cerca = Math.min(1, Math.max(0.34, p.escala / 18));
+      const size = Math.min(24, Math.max(4.2, p.ancho * 0.15));
+      const xActiva = p.x + offsetGuia3d(s, guia.activo) * p.ancho;
+      // Flecha del carril elegido: grande, encendida y con la forma real de la
+      // maniobra (izquierda, derecha, salida, rotonda o recto).
+      dibujarFlechaSuelo3d(
+        xActiva,
+        p.y,
+        size,
+        direccion,
+        modoNoche3d ? 'rgba(195,250,255,.98)' : 'rgba(244,255,255,.98)',
+        0.58 + cerca * 0.40 * pulso,
+        Math.max(3, size * 0.65)
+      );
+      // En autovía se marcan también los otros carriles, pero apagados y con
+      // flecha recta: el contraste dice cuál es el bueno sin tapar la vía.
+      if (guia.n > 1 && indice % 2 === 0) {
+        for (const off of guia.offsets) {
+          if (Math.abs(off - offsetGuia3d(s, guia.activo)) < 0.055) continue;
+          dibujarFlechaSuelo3d(
+            p.x + off * p.ancho,
+            p.y,
+            size * 0.90,
+            'straight',
+            'rgba(226,232,240,.36)',
+            0.20 + cerca * 0.10,
+            0
+          );
+        }
+      }
+      indice += 1;
     }
   }
 
@@ -3270,7 +3688,7 @@
     // La guía cian abandona el carril principal y entra en el ramal en el mismo
     // tramo en que se abre la cuña: la indicación y el asfalto dicen lo mismo.
     const centroRampa = (p) => borde(p) + anchoRampa(p) * 0.5;
-    const guiaA = { x: a.x + a.ancho * 0.25, y: a.y };
+    const guiaA = { x: a.x + offsetGuia3d(a.s, carrilGuiaOffset3d) * a.ancho, y: a.y };
     const guiaB = { x: centroRampa(b), y: b.y };
     const guiaC = { x: centroRampa(c), y: c.y };
     ctx3d.save();
@@ -3313,6 +3731,127 @@
     ctx3d.stroke();
     ctx3d.restore();
     ctx3d.restore();
+  }
+
+  function dibujarTextoAjustado3d(texto, x, y, anchoMax, fuenteMax, fuenteMin, peso, color) {
+    let t = String(texto || '').replace(/\s+/g, ' ').trim();
+    if (!t) return;
+    let fuente = Math.max(fuenteMin, fuenteMax);
+    const fijar = () => { ctx3d.font = `${peso} ${Math.max(fuenteMin, fuente)}px system-ui, sans-serif`; };
+    fijar();
+    while (fuente > fuenteMin && ctx3d.measureText(t).width > anchoMax) {
+      fuente -= 0.5;
+      fijar();
+    }
+    if (ctx3d.measureText(t).width > anchoMax) t = textoCorto3d(t, anchoMax);
+    ctx3d.fillStyle = color;
+    ctx3d.fillText(t, x, y);
+  }
+
+  // Cartel de entrada con el nombre real de la localidad. La consulta se hace
+  // aparte, así que hasta que llega el dato se mantiene un cartel genérico;
+  // nunca se inventa un pueblo.
+  function dibujarCartelEntrada3d(w, h, horizonte, kmh) {
+    const esCiudad = tipoVia3d === 'ciudad';
+    const esPueblo = tipoVia3d === 'pueblo';
+    const esPuerto = tipoVia3d === 'montana' && Boolean(nombrePuerto3d());
+    if (!esCiudad && !esPueblo && !esPuerto) return;
+    const nombre = esPuerto ? nombrePuerto3d() : nombrePoblacion3d();
+    const p = puntoPorS3d(esPuerto ? 98 : 108);
+    if (!p) return;
+
+    const apaisado = h < 560;
+    const an = Math.min(apaisado ? 210 : 244, Math.max(150, Math.min(w * 0.47, h * 0.52)));
+    const al = an * (esPuerto ? 0.43 : 0.46);
+    // A la izquierda de la calzada: si hay cartel de salida a la derecha, los
+    // dos caben y el conductor no pierde ninguna indicación. En horizontal se
+    // apila bajo la tarjeta para no tapar ni el carril ni «Cambiar destino».
+    const x = apaisado
+      ? 12
+      : Math.max(8, Math.min(w - an - 8, p.x - p.ancho / 2 - an - 2.8 * p.escala));
+    const y = apaisado
+      ? Math.max(horizonte + 6, 104)
+      : Math.max(horizonte + 42, h * 0.30, Math.min(h * 0.70, p.y - al - 3.5 * p.escala + 26));
+    const poste = Math.max(8, Math.min(h * 0.11, 4.2 * p.escala));
+
+    // Postes y sombra en el suelo: el cartel se apoya en el arcén.
+    ctx3d.fillStyle = 'rgba(100,116,124,.78)';
+    ctx3d.fillRect(x + an * 0.16, y + al, Math.max(2, an * 0.018), poste);
+    ctx3d.fillRect(x + an * 0.80, y + al, Math.max(2, an * 0.018), poste);
+    ctx3d.fillStyle = 'rgba(0,0,0,.18)';
+    ctx3d.beginPath();
+    ctx3d.ellipse(x + an * 0.5, y + al + poste, an * 0.38, Math.max(2, an * 0.035), 0, 0, Math.PI * 2);
+    ctx3d.fill();
+
+    const traza = (extra = 0) => {
+      ctx3d.beginPath();
+      if (ctx3d.roundRect) ctx3d.roundRect(x - extra, y - extra, an + extra * 2, al + extra * 2, Math.max(3, an * 0.03));
+      else ctx3d.rect(x - extra, y - extra, an + extra * 2, al + extra * 2);
+    };
+    ctx3d.save();
+    ctx3d.shadowColor = esPuerto ? 'rgba(56,189,248,.48)' : 'rgba(0,0,0,.42)';
+    ctx3d.shadowBlur = Math.max(7, an * 0.10);
+    ctx3d.shadowOffsetY = Math.max(2, an * 0.028);
+    ctx3d.fillStyle = esPuerto ? '#0b4a6f' : '#fffdf7';
+    traza();
+    ctx3d.fill();
+    ctx3d.restore();
+
+    // Marco: rojo de señal de entrada en pueblo/ciudad, azul en puerto.
+    ctx3d.strokeStyle = esPuerto ? 'rgba(186,230,253,.92)' : '#b91c1c';
+    ctx3d.lineWidth = Math.max(1.6, an * 0.026);
+    traza();
+    ctx3d.stroke();
+    if (!esPuerto) {
+      ctx3d.strokeStyle = 'rgba(185,28,28,.22)';
+      ctx3d.lineWidth = Math.max(1, an * 0.012);
+      traza(-an * 0.012);
+      ctx3d.stroke();
+    }
+
+    ctx3d.textAlign = 'left';
+    ctx3d.textBaseline = 'middle';
+    const contenidoX = x + an * 0.075;
+    const contenidoAncho = an * 0.85;
+    ctx3d.font = `900 ${Math.max(6.5, al * 0.125)}px system-ui, sans-serif`;
+    ctx3d.fillStyle = esPuerto ? '#bae6fd' : '#b91c1c';
+    const etiqueta = esPuerto ? 'PUERTO DE MONTAÑA' : esCiudad ? 'CIUDAD' : 'PUEBLO';
+    ctx3d.fillText(textoCorto3d(etiqueta, contenidoAncho), contenidoX, y + al * 0.16);
+
+    const nombreCartel = nombre || (esCiudad ? 'CASCO URBANO' : esPueblo ? 'TRAVESÍA' : 'TRAMO DE MONTAÑA');
+    dibujarTextoAjustado3d(
+      nombreCartel,
+      contenidoX,
+      y + al * 0.49,
+      contenidoAncho,
+      al * (esPuerto ? 0.27 : 0.31),
+      al * 0.095,
+      '900',
+      esPuerto ? '#f8fafc' : '#0f172a'
+    );
+
+    ctx3d.fillStyle = esPuerto ? '#bae6fd' : '#475569';
+    ctx3d.font = `700 ${Math.max(5.5, al * 0.105)}px system-ui, sans-serif`;
+    const pie = esPuerto
+      ? `TRAMO DE MONTAÑA${kmh ? ` · ${kmh} km/h` : ''}`
+      : `${esCiudad ? 'CASCO URBANO' : 'TRAVESÍA'}${kmh ? ` · ${kmh} km/h` : ''}`;
+    ctx3d.fillText(textoCorto3d(pie, contenidoAncho), contenidoX, y + al * 0.79);
+
+    // Pequeño escudo/tejado municipal a la derecha: refuerza que es un cartel
+    // de población sin añadir otro texto que compita con el nombre.
+    if (!esPuerto) {
+      const escX = x + an * 0.91;
+      const escY = y + al * 0.22;
+      ctx3d.strokeStyle = 'rgba(185,28,28,.55)';
+      ctx3d.lineWidth = Math.max(1, an * 0.01);
+      ctx3d.beginPath();
+      ctx3d.moveTo(escX, escY);
+      ctx3d.lineTo(escX + an * 0.035, escY + al * 0.055);
+      ctx3d.lineTo(escX + an * 0.017, escY + al * 0.12);
+      ctx3d.lineTo(escX - an * 0.018, escY + al * 0.055);
+      ctx3d.closePath();
+      ctx3d.stroke();
+    }
   }
 
   function dibujarSenalesDetalle3d(w, h, horizonte) {
@@ -3449,40 +3988,9 @@
       });
     }
 
-    if (tipoVia3d === 'pueblo' || tipoVia3d === 'ciudad') {
-      const p = puntoPorS3d(105);
-      if (p) {
-        const an = Math.min(96, Math.max(62, w * 0.15));
-        const al = an * 0.46;
-        // En horizontal la señal de límite cae al lado del cartel de ciudad:
-        // se aparta el cartel a la izquierda para que no se pisen.
-        const x = Math.max(8, Math.min(w - an - 8, p.x - p.ancho / 2 - an - (h < 560 ? 58 : 3) * p.escala));
-        const y = Math.max(horizonte + 18, p.y - al - 4 * p.escala);
-        const poste = Math.max(8, 4 * p.escala);
-        ctx3d.fillStyle = 'rgba(120,135,140,.8)';
-        ctx3d.fillRect(x + an * 0.2, y + al, Math.max(2, an * 0.02), poste);
-        ctx3d.fillRect(x + an * 0.78, y + al, Math.max(2, an * 0.02), poste);
-        ctx3d.fillStyle = '#f8fafc';
-        ctx3d.fillRect(x, y, an, al);
-        ctx3d.strokeStyle = '#b91c1c';
-        ctx3d.lineWidth = Math.max(1.2, an * 0.035);
-        ctx3d.strokeRect(x, y, an, al);
-        ctx3d.fillStyle = '#111827';
-        ctx3d.textAlign = 'center';
-        ctx3d.textBaseline = 'middle';
-        ctx3d.font = `900 ${Math.max(7, an * 0.16)}px system-ui, sans-serif`;
-        ctx3d.fillText(tipoVia3d === 'ciudad' ? 'CIUDAD' : 'PUEBLO', x + an / 2, y + al * 0.32);
-        ctx3d.fillStyle = '#334155';
-        ctx3d.font = `700 ${Math.max(5, an * 0.075)}px system-ui, sans-serif`;
-        ctx3d.fillText(tipoVia3d === 'ciudad' ? 'CASCO URBANO' : 'TRAVESÍA', x + an / 2, y + al * 0.61);
-        ctx3d.fillStyle = '#94a3b8';
-        const bw = an * 0.08;
-        for (let b = 0; b < 5; b += 1) {
-          const bh = al * (0.08 + (b % 3) * 0.045);
-          ctx3d.fillRect(x + an * 0.26 + b * bw * 1.35, y + al * 0.80 - bh, bw, bh);
-        }
-      }
-    }
+    // El cartel de entrada lleva el nombre real de la localidad y se coloca a
+    // la izquierda, así que puede convivir con el cartel de salida de la derecha.
+    dibujarCartelEntrada3d(w, h, horizonte, kmh);
   }
 
   function dibujarVehiculo3d(x, base, ancho, tipo, dir, color) {
@@ -3558,12 +4066,19 @@
     if (!navegando || !trazado3d.length) return;
     const t = (ultimoFrame3d || performance.now()) / 1000;
     const avance = Math.max(7, Math.min(23, (Number(velocidad) || 45) * 0.18));
+    // En autovía el carril izquierdo es de adelantamiento, no de sentido
+    // contrario: todos los coches van en el mismo sentido. En carretera
+    // convencional sí aparece tráfico de frente en el carril izquierdo.
     const coches = [
       { base: 38, carril: 0.24, color: '#d5dce0', dir: 1, tipo: 'sedan' },
       { base: 126, carril: 0.23, color: '#5a6570', dir: 1, tipo: 'suv' },
       { base: 198, carril: 0.24, color: '#b8c4cb', dir: 1, tipo: 'van' },
-      { base: 72, carril: -0.24, color: '#e7ebed', dir: -1, tipo: 'sedan' },
-      { base: 156, carril: -0.23, color: '#3f4c57', dir: -1, tipo: 'suv' }
+      tipo === 'autovia'
+        ? { base: 72, carril: -0.24, color: '#e7ebed', dir: 1, tipo: 'sedan' }
+        : { base: 72, carril: -0.24, color: '#e7ebed', dir: -1, tipo: 'sedan' },
+      tipo === 'autovia'
+        ? { base: 156, carril: -0.23, color: '#3f4c57', dir: 1, tipo: 'suv' }
+        : { base: 156, carril: -0.23, color: '#3f4c57', dir: -1, tipo: 'suv' }
     ];
     const lista = coches.map(c => {
       const crudo = c.dir > 0 ? c.base + t * avance : c.base - t * (avance + 5);
@@ -3812,14 +4327,25 @@
   }
 
   function dibujarBotonControl3d(x, y, r, icono, accion, activo = false) {
-    ctx3d.fillStyle = activo ? 'rgba(30,163,197,.92)' : 'rgba(10,14,20,.86)';
+    if (activo) {
+      ctx3d.fillStyle = 'rgba(56,225,255,.16)';
+      ctx3d.beginPath(); ctx3d.arc(x, y, r * 1.28, 0, Math.PI * 2); ctx3d.fill();
+    }
+    const fondo = ctx3d.createRadialGradient(x - r * 0.32, y - r * 0.42, r * 0.12, x, y, r * 1.05);
+    fondo.addColorStop(0, activo ? 'rgba(48,197,231,.98)' : 'rgba(33,44,57,.94)');
+    fondo.addColorStop(1, activo ? 'rgba(8,101,128,.96)' : 'rgba(5,9,14,.94)');
+    ctx3d.fillStyle = fondo;
     ctx3d.beginPath();
     ctx3d.arc(x, y, r, 0, Math.PI * 2);
     ctx3d.fill();
-    ctx3d.strokeStyle = activo ? 'rgba(119,234,255,.8)' : 'rgba(255,255,255,.14)';
+    ctx3d.strokeStyle = activo ? 'rgba(145,244,255,.9)' : 'rgba(255,255,255,.18)';
     ctx3d.lineWidth = Math.max(1, r * 0.055);
     ctx3d.stroke();
-    dibujarIconoControl3d(icono, x, y, r * 0.62, activo ? '#ffffff' : '#dbeafe');
+    // Reflejo superior: el botón deja de parecer un disco plano.
+    ctx3d.strokeStyle = 'rgba(255,255,255,.20)';
+    ctx3d.lineWidth = Math.max(0.8, r * 0.04);
+    ctx3d.beginPath(); ctx3d.arc(x, y, r * 0.82, Math.PI * 1.10, Math.PI * 1.72); ctx3d.stroke();
+    dibujarIconoControl3d(icono, x, y, r * 0.62, activo ? '#ffffff' : '#e2f3ff');
     botones3d.push({ x, y, r: r + Math.max(3, r * 0.16), accion });
   }
 
@@ -4094,16 +4620,32 @@
     botones3d.push({ x: closeX, y: closeY, r: 18 * u, accion: () => { panelAvisos3d = false; } });
   }
 
+  function actualizarEtiquetaSalida3d() {
+    const el = document.getElementById('rutaSalirNav');
+    if (!el) return;
+    const texto = navegando ? 'Cambiar destino' : 'Salir del 3D';
+    if (etiquetaSalir3d === texto) return;
+    etiquetaSalir3d = texto;
+    el.innerHTML = `<span aria-hidden="true">←</span> ${texto}`;
+  }
+
   function dibujarHud3d(w, h) {
     botones3d = [];
+    actualizarEtiquetaSalida3d();
     const u = Math.max(0.72, Math.min(1.24, h / 768));
     const ruta = rutaActiva();
     let s = ruta?.steps?.[paso] || ruta?.steps?.[0];
+    let idxPasoActual = paso;
     // Al arrancar, OSRM suele dejar delante el paso "depart" con 0 m. Se
     // muestra la siguiente maniobra real para que la tarjeta no diga "en 0 m".
-    if (s?.type === 'depart' && ruta?.steps?.[paso + 1]) s = ruta.steps[paso + 1];
+    if (s?.type === 'depart' && ruta?.steps?.[paso + 1]) {
+      s = ruta.steps[paso + 1];
+      idxPasoActual = paso + 1;
+    }
+    const sSiguiente = ruta?.steps?.[idxPasoActual + 1] || null;
     const conGps = Boolean(ultimaPos);
     const rest = ruta ? (conGps ? restante(ultimaPos.lat, ultimaPos.lon) : (ruta.distance || 0)) : 0;
+    const progresoRuta = ruta ? Math.max(0, Math.min(1, 1 - rest / Math.max(1, ruta.distance || rest || 1))) : 0;
     const segundosRestantes = segundosRestantesRuta(ruta, rest);
     const min = ruta && rest > 0 ? Math.max(1, Math.round(segundosRestantes / 60)) : 0;
     const llegada = ruta ? horaDeLlegada(segundosRestantes) : '--:--';
@@ -4120,43 +4662,96 @@
         if (dd < radarDistancia3d) { radarDistancia3d = dd; radarProximo3d = a; }
       }
     }
-    // Carril recomendado para la próxima maniobra: se refleja en el texto y
-    // en las flechas pintadas sobre el asfalto.
-    const modManiobra = String(s?.modifier || '');
-    let carrilTxt = 'Carril central';
-    mostrarFlechasCarril3d = false;
-    if (/left/.test(modManiobra)) { carrilTxt = 'Carril izquierdo'; carrilGuiaOffset3d = -0.25; mostrarFlechasCarril3d = true; }
-    else if (/right/.test(modManiobra)) { carrilTxt = 'Carril derecho'; carrilGuiaOffset3d = 0.25; mostrarFlechasCarril3d = true; }
-    else if (s?.type === 'off ramp' || s?.type === 'exit' || s?.type === 'fork') { carrilTxt = 'Carril de salida'; carrilGuiaOffset3d = 0.25; mostrarFlechasCarril3d = true; }
-    else { carrilGuiaOffset3d = 0.25; }
+    // Carril recomendado para la próxima maniobra. La misma información se
+    // pinta en el asfalto (línea y flechas) y en el chip de la tarjeta.
+    const guiaCarril = carrilesGuia3d();
+    carrilGuiaOffset3d = guiaCarril.activo;
+    carrilTexto3d = guiaCarril.texto;
+    mostrarFlechasCarril3d = Boolean(navegando && ruta);
 
-    // Tarjeta superior: solo cuando la ruta ya está en marcha.
+    // Tarjeta superior: maniobra actual, siguiente paso y progreso de ruta.
     if (navegando && ruta) {
-      const cw = Math.min(w - 96 * u, 382 * u);
-      const ch = 106 * u;
+      const cw = Math.min(w - 82 * u, 382 * u);
+      const ch = 114 * u;
       const x = 12 * u;
       const y = 12 * u;
-      panel3d(x, y, cw, ch, 16 * u, 0.91);
-      ctx3d.fillStyle = 'rgba(255,255,255,.055)';
+      panel3d(x, y, cw, ch, 16 * u, 0.91, '#38e1ff');
+      const tile = 42 * u;
+      ctx3d.fillStyle = 'rgba(34,211,238,.14)';
       ctx3d.beginPath();
-      if (ctx3d.roundRect) ctx3d.roundRect(x, y, cw, ch, 16 * u);
-      else ctx3d.rect(x, y, cw, ch);
+      if (ctx3d.roundRect) ctx3d.roundRect(x + 12 * u, y + 12 * u, tile, tile, 12 * u);
+      else ctx3d.rect(x + 12 * u, y + 12 * u, tile, tile);
       ctx3d.fill();
-      dibujarIconoGiro3d(x + 30 * u, y + 47 * u, s?.modifier || s?.type || '', '#f8fafc', Math.max(0.85, 0.95 * u));
+      ctx3d.strokeStyle = 'rgba(56,225,255,.30)';
+      ctx3d.lineWidth = 1.2 * u;
+      ctx3d.stroke();
+      dibujarIconoGiro3d(x + 12 * u + tile / 2, y + 12 * u + tile / 2, s?.modifier || s?.type || '', '#ecfeff', Math.max(0.78, 0.88 * u));
       const distM = conGps && Number.isFinite(s?.lat) ? distancia(ultimaPos.lat, ultimaPos.lon, s.lat, s.lon) : (s?.distance || rest || 0);
+      const segM = segundosHasta3d(distM);
+      const conSalida = numeroSalida(s) !== null;
+      const anchoTexto = cw - (conSalida ? 134 * u : 78 * u);
       ctx3d.textAlign = 'left';
       ctx3d.textBaseline = 'middle';
-      ctx3d.fillStyle = '#f8fafc';
-      ctx3d.font = `800 ${15.5 * u}px system-ui, sans-serif`;
-      ctx3d.fillText(textoCorto3d(`${textoGiro3d(s)} · ${carrilTxt}`, cw - 74 * u), x + 58 * u, y + 42 * u);
+      ctx3d.fillStyle = '#67e8f9';
+      ctx3d.font = `900 ${8.5 * u}px system-ui, sans-serif`;
+      ctx3d.fillText('AHORA', x + 64 * u, y + 15 * u);
+      // El título se ajusta al ancho disponible en vez de cortarse: una salida
+      // con número («Toma la salida 12») debe leerse entera.
+      dibujarTextoAjustado3d(textoGiro3d(s), x + 64 * u, y + 32 * u, anchoTexto, 14.5 * u, 10.5 * u, '800', '#f8fafc');
       ctx3d.fillStyle = '#e2e8f0';
-      ctx3d.font = `900 ${19 * u}px system-ui, sans-serif`;
-      const segM = segundosHasta3d(distM);
-      ctx3d.fillText(textoCorto3d(`en ${metros(distM)}${segM ? ` · ${segM} s` : ''}`, cw - 74 * u), x + 58 * u, y + 65 * u);
+      ctx3d.font = `900 ${18.5 * u}px system-ui, sans-serif`;
+      ctx3d.fillText(textoCorto3d(`en ${metros(distM)}${segM ? ` · ${segM} s` : ''}`, anchoTexto), x + 64 * u, y + 56 * u);
+      // Calle a la izquierda y chip de carril a la derecha: se lee de un
+      // vistazo si hay que mantenerse o cambiar de carril.
+      const esSalida3d = guiaCarril.texto === 'Carril de salida';
+      const cambiarIzq3d = guiaCarril.n > 1 && guiaCarril.activo < -0.05;
+      let chipCarril = String(calle).length > 18 ? 'ÚNICO' : 'CARRIL ÚNICO';
+      if (esSalida3d) chipCarril = 'SALIDA';
+      else if (cambiarIzq3d) chipCarril = 'CAMBIA A IZQ.';
+      else if (guiaCarril.n > 1 && guiaCarril.activo > 0.18) chipCarril = 'CARRIL DER.';
+      else if (guiaCarril.n > 1) chipCarril = 'CARRIL CENTRO';
+      ctx3d.font = `900 ${8.3 * u}px system-ui, sans-serif`;
+      const chipAncho = ctx3d.measureText(chipCarril).width + 13 * u;
+      const chipAlto = 17 * u;
+      const chipX = x + 64 * u + anchoTexto - chipAncho;
+      const chipY = y + 78 * u - chipAlto / 2;
+      ctx3d.fillStyle = esSalida3d ? 'rgba(74,222,128,.16)' : cambiarIzq3d ? 'rgba(251,191,36,.16)' : 'rgba(34,211,238,.13)';
+      ctx3d.beginPath();
+      if (ctx3d.roundRect) ctx3d.roundRect(chipX, chipY, chipAncho, chipAlto, chipAlto / 2);
+      else ctx3d.rect(chipX, chipY, chipAncho, chipAlto);
+      ctx3d.fill();
+      ctx3d.fillStyle = esSalida3d ? '#86efac' : cambiarIzq3d ? '#fbbf24' : '#67e8f9';
+      ctx3d.textAlign = 'center';
+      ctx3d.fillText(chipCarril, chipX + chipAncho / 2, y + 78 * u + 0.5);
+      ctx3d.textAlign = 'left';
       ctx3d.fillStyle = '#94a3b8';
-      ctx3d.font = `500 ${11 * u}px system-ui, sans-serif`;
-      ctx3d.fillText(textoCorto3d(calle, cw - 74 * u), x + 58 * u, y + 90 * u);
-      if (numeroSalida(s) !== null) {
+      ctx3d.font = `500 ${10.5 * u}px system-ui, sans-serif`;
+      ctx3d.fillText(textoCorto3d(calle, Math.max(36 * u, anchoTexto - chipAncho - 8 * u)), x + 64 * u, y + 78 * u);
+      if (sSiguiente) {
+        ctx3d.fillStyle = '#7dd3fc';
+        ctx3d.font = `700 ${9.5 * u}px system-ui, sans-serif`;
+        ctx3d.fillText(textoCorto3d(`Luego · ${textoGiro3d(sSiguiente)}`, anchoTexto), x + 64 * u, y + 96 * u);
+      }
+      // Progreso de la ruta: se llena de izquierda a derecha.
+      const pbX = x + 64 * u;
+      const pbW = anchoTexto;
+      const pbY = y + ch - 9 * u;
+      ctx3d.fillStyle = 'rgba(148,163,184,.18)';
+      ctx3d.beginPath();
+      if (ctx3d.roundRect) ctx3d.roundRect(pbX, pbY, pbW, 3.2 * u, 1.6 * u);
+      else ctx3d.rect(pbX, pbY, pbW, 3.2 * u);
+      ctx3d.fill();
+      if (progresoRuta > 0.005) {
+        const pg = ctx3d.createLinearGradient(pbX, 0, pbX + pbW, 0);
+        pg.addColorStop(0, '#22d3ee');
+        pg.addColorStop(1, '#4ade80');
+        ctx3d.fillStyle = pg;
+        ctx3d.beginPath();
+        if (ctx3d.roundRect) ctx3d.roundRect(pbX, pbY, Math.max(2 * u, pbW * progresoRuta), 3.2 * u, 1.6 * u);
+        else ctx3d.rect(pbX, pbY, Math.max(2 * u, pbW * progresoRuta), 3.2 * u);
+        ctx3d.fill();
+      }
+      if (conSalida) {
         const et = `SALIDA ${numeroSalida(s)}`;
         ctx3d.font = `800 ${10.5 * u}px system-ui, sans-serif`;
         const ew = ctx3d.measureText(et).width + 14 * u;
@@ -4179,7 +4774,7 @@
       const tw = Math.min(w - 24 * u, 300 * u);
       const th = 30 * u;
       const tx = 12 * u;
-      const ty = 12 * u + 106 * u + 8 * u;
+      const ty = 12 * u + 114 * u + 8 * u;
       const limiteRadar = parseInt(String(radarProximo3d.maxspeed || '').match(/(\d+)/)?.[1] || '', 10) || null;
       const exceso = limiteRadar && velocidad > limiteRadar;
       ctx3d.fillStyle = exceso ? 'rgba(127,29,29,.94)' : 'rgba(6,95,70,.94)';
@@ -4203,7 +4798,7 @@
     const vh = 76 * u;
     const vx = 12 * u;
     const vy = h - vh - 12 * u;
-    panel3d(vx, vy, vw, vh, 16 * u, 0.9);
+    panel3d(vx, vy, vw, vh, 16 * u, 0.9, '#22d3ee');
     ctx3d.textAlign = 'left';
     ctx3d.textBaseline = 'alphabetic';
     ctx3d.fillStyle = velocidad > (kmh || 999) + 5 && kmh ? '#fca5a5' : '#f8fafc';
@@ -4215,9 +4810,13 @@
     if (anchoVelTxt > anchoVel) fuenteVel = Math.max(vh * 0.32, fuenteVel * anchoVel / anchoVelTxt);
     ctx3d.font = `900 ${Math.round(fuenteVel)}px system-ui, sans-serif`;
     ctx3d.fillText(velTxt, vx + 13 * u, vy + vh * 0.67);
+    ctx3d.fillStyle = conGps ? '#4ade80' : '#64748b';
+    ctx3d.beginPath();
+    ctx3d.arc(vx + 16 * u, vy + vh * 0.84, Math.max(1.8, 2.2 * u), 0, Math.PI * 2);
+    ctx3d.fill();
     ctx3d.fillStyle = '#94a3b8';
     ctx3d.font = `700 ${Math.round(vh * 0.14)}px system-ui, sans-serif`;
-    ctx3d.fillText(conGps ? 'km/h GPS' : 'km/h', vx + 13 * u, vy + vh * 0.87);
+    ctx3d.fillText(conGps ? 'km/h · GPS' : 'km/h · sin GPS', vx + 23 * u, vy + vh * 0.87);
     const sr = 22 * u;
     const sx = vx + vw - 31 * u;
     const sy = vy + vh / 2;
@@ -4238,6 +4837,26 @@
       ctx3d.textAlign = 'center'; ctx3d.textBaseline = 'middle';
       ctx3d.fillText('?', sx, sy + 1);
     }
+    // Barra fina de velocidad: refuerza la lectura sin tapar la cifra.
+    const ratioVel = Math.max(0, Math.min(1, Math.abs(velocidad) / 160));
+    const vbX = vx + 13 * u;
+    const vbW = Math.max(10, vw - 26 * u);
+    const vbY = vy + vh - 5 * u;
+    ctx3d.fillStyle = 'rgba(148,163,184,.18)';
+    ctx3d.beginPath();
+    if (ctx3d.roundRect) ctx3d.roundRect(vbX, vbY, vbW, 2.6 * u, 1.3 * u);
+    else ctx3d.rect(vbX, vbY, vbW, 2.6 * u);
+    ctx3d.fill();
+    if (ratioVel > 0.02) {
+      const vg = ctx3d.createLinearGradient(vbX, 0, vbX + vbW, 0);
+      vg.addColorStop(0, '#22d3ee');
+      vg.addColorStop(1, velocidad > (kmh || 999) + 5 && kmh ? '#f87171' : '#fbbf24');
+      ctx3d.fillStyle = vg;
+      ctx3d.beginPath();
+      if (ctx3d.roundRect) ctx3d.roundRect(vbX, vbY, Math.max(2 * u, vbW * ratioVel), 2.6 * u, 1.3 * u);
+      else ctx3d.rect(vbX, vbY, Math.max(2 * u, vbW * ratioVel), 2.6 * u);
+      ctx3d.fill();
+    }
 
     // ETA y distancia restante, con la misma composición de la referencia.
     if (ruta) {
@@ -4245,7 +4864,7 @@
       const eh = 76 * u;
       const ex = vw + 22 * u;
       const ey = h - eh - 12 * u;
-      panel3d(ex, ey, ew, eh, 17 * u, 0.91);
+      panel3d(ex, ey, ew, eh, 17 * u, 0.91, '#4ade80');
       ctx3d.strokeStyle = 'rgba(34,197,94,.9)';
       ctx3d.lineWidth = 3 * u;
       ctx3d.beginPath();
@@ -4282,6 +4901,25 @@
       ctx3d.fillStyle = '#e2e8f0';
       ctx3d.font = `700 ${12 * u}px system-ui, sans-serif`;
       ctx3d.fillText(textoCorto3d(calle, ew - 28 * u), ex + ew / 2, ey + 56 * u);
+      // Progreso de la ruta en el borde inferior de la tarjeta.
+      const epX = ex + 13 * u;
+      const epW = Math.max(8, ew - 26 * u);
+      const epY = ey + eh - 5 * u;
+      ctx3d.fillStyle = 'rgba(148,163,184,.18)';
+      ctx3d.beginPath();
+      if (ctx3d.roundRect) ctx3d.roundRect(epX, epY, epW, 2.6 * u, 1.3 * u);
+      else ctx3d.rect(epX, epY, epW, 2.6 * u);
+      ctx3d.fill();
+      if (progresoRuta > 0.005) {
+        const eg = ctx3d.createLinearGradient(epX, 0, epX + epW, 0);
+        eg.addColorStop(0, '#4ade80');
+        eg.addColorStop(1, '#22d3ee');
+        ctx3d.fillStyle = eg;
+        ctx3d.beginPath();
+        if (ctx3d.roundRect) ctx3d.roundRect(epX, epY, Math.max(2 * u, epW * progresoRuta), 2.6 * u, 1.3 * u);
+        else ctx3d.rect(epX, epY, Math.max(2 * u, epW * progresoRuta), 2.6 * u);
+        ctx3d.fill();
+      }
     }
 
     if (navegando) {
@@ -4292,6 +4930,28 @@
       ctx3d.fillStyle = 'rgba(10,13,18,.86)';
       ctx3d.beginPath(); ctx3d.arc(cxBru, cyBru, rBru, 0, Math.PI * 2); ctx3d.fill();
       ctx3d.strokeStyle = 'rgba(255,255,255,.16)'; ctx3d.lineWidth = 1.4 * u; ctx3d.stroke();
+      // Rosca de brújula: ocho marcas y puntos cardinales abreviados.
+      ctx3d.save();
+      ctx3d.translate(cxBru, cyBru);
+      ctx3d.strokeStyle = 'rgba(226,232,240,.42)';
+      for (let k = 0; k < 8; k += 1) {
+        const a = (k * Math.PI) / 4;
+        const r1 = rBru * (k % 2 ? 0.80 : 0.72);
+        const r2 = rBru * 0.90;
+        ctx3d.lineWidth = Math.max(0.7, (k % 2 ? 1 : 1.4) * u);
+        ctx3d.beginPath();
+        ctx3d.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx3d.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+        ctx3d.stroke();
+      }
+      ctx3d.fillStyle = 'rgba(226,232,240,.62)';
+      ctx3d.font = `800 ${Math.max(6, 7.2 * u)}px system-ui, sans-serif`;
+      ctx3d.textAlign = 'center';
+      ctx3d.textBaseline = 'middle';
+      ctx3d.fillText('E', rBru * 0.62, 0);
+      ctx3d.fillText('S', 0, rBru * 0.62);
+      ctx3d.fillText('O', -rBru * 0.62, 0);
+      ctx3d.restore();
       ctx3d.save();
       ctx3d.translate(cxBru, cyBru);
       ctx3d.rotate(((rumbo || 0) * Math.PI) / 180);
@@ -4317,9 +4977,27 @@
         ['ar', () => iniciarAr(), false],
         ['fuel', () => abrirGasolineras3d(), panelGas3d],
         ['bell', () => alternarAvisos3d(), panelAvisos3d],
-        [modoNoche3d ? 'sun' : 'moon', () => { modoNoche3d = !modoNoche3d; }, modoNoche3d],
+        [modoNoche3d ? 'sun' : 'moon', () => {
+          modoNoche3dManual = !modoNoche3d;
+          modoNoche3d = modoNoche3dManual;
+          avisoToast3d = modoNoche3d ? 'Vista nocturna' : 'Vista diurna';
+          avisoToast3dHasta = performance.now() + 1800;
+        }, modoNoche3d],
         ['map', () => detener3d(), false]
       ];
+      // Riel de cristal detrás de la columna de mandos: agrupa los botones y
+      // evita que parezcan círculos sueltos sobre el paisaje.
+      const railW = rB * 2 + 12 * u;
+      const railTop = top - rB - 7 * u;
+      const railBottom = top + (acciones.length - 1) * paso + rB + 7 * u;
+      ctx3d.fillStyle = 'rgba(4,8,13,.46)';
+      ctx3d.beginPath();
+      if (ctx3d.roundRect) ctx3d.roundRect(bx - railW / 2, railTop, railW, railBottom - railTop, railW / 2);
+      else ctx3d.rect(bx - railW / 2, railTop, railW, railBottom - railTop);
+      ctx3d.fill();
+      ctx3d.strokeStyle = 'rgba(255,255,255,.08)';
+      ctx3d.lineWidth = 1;
+      ctx3d.stroke();
       acciones.forEach(([tipo, accion, activo], i) => {
         dibujarBotonControl3d(bx, top + i * paso, rB, tipo, accion, activo);
       });
@@ -4334,11 +5012,19 @@
       const bh = 42 * u;
       const bx = (w - bw) / 2;
       const by = h - 188 * u;
-      ctx3d.fillStyle = 'rgba(22,163,74,.94)';
+      const botonRuta = ctx3d.createLinearGradient(bx, by, bx, by + bh);
+      botonRuta.addColorStop(0, '#22c55e');
+      botonRuta.addColorStop(0.55, '#16a34a');
+      botonRuta.addColorStop(1, '#0d9488');
+      ctx3d.save();
+      ctx3d.shadowColor = 'rgba(34,197,94,.45)';
+      ctx3d.shadowBlur = 14 * u;
+      ctx3d.fillStyle = botonRuta;
       ctx3d.beginPath();
       if (ctx3d.roundRect) ctx3d.roundRect(bx, by, bw, bh, 21 * u);
       else ctx3d.rect(bx, by, bw, bh);
       ctx3d.fill();
+      ctx3d.restore();
       ctx3d.fillStyle = '#f0fdf4';
       ctx3d.textAlign = 'center';
       ctx3d.textBaseline = 'middle';
@@ -4351,21 +5037,27 @@
     if (panelAvisos3d) dibujarPanelAvisos3d(w, h, u);
 
     if (avisoToast3d && performance.now() < avisoToast3dHasta) {
-      const tw = Math.min(w - 30 * u, 360 * u);
+      ctx3d.font = `700 ${11 * u}px system-ui, sans-serif`;
+      const textoToast = textoCorto3d(avisoToast3d, w - 80 * u);
+      const tw = Math.min(w - 30 * u, Math.max(150 * u, ctx3d.measureText(textoToast).width + 46 * u));
       const th = 34 * u;
       const tx = (w - tw) / 2;
       const ty = (navegando && ruta)
-        ? 12 * u + 106 * u + 8 * u
-        : Math.max(66 * u, h * 0.16);
-      ctx3d.fillStyle = 'rgba(8,17,28,.94)';
+        ? 12 * u + 114 * u + 8 * u
+        : Math.max(176, h * 0.24);
+      const toast = ctx3d.createLinearGradient(tx, ty, tx + tw, ty);
+      toast.addColorStop(0, 'rgba(8,22,32,.97)');
+      toast.addColorStop(1, 'rgba(4,11,19,.94)');
+      ctx3d.fillStyle = toast;
       ctx3d.beginPath();
       if (ctx3d.roundRect) ctx3d.roundRect(tx, ty, tw, th, 12 * u);
       else ctx3d.rect(tx, ty, tw, th);
       ctx3d.fill();
-      ctx3d.strokeStyle = 'rgba(56,225,255,.35)'; ctx3d.lineWidth = 1; ctx3d.stroke();
+      ctx3d.strokeStyle = 'rgba(56,225,255,.42)'; ctx3d.lineWidth = 1; ctx3d.stroke();
+      ctx3d.fillStyle = '#38e1ff';
+      ctx3d.beginPath(); ctx3d.arc(tx + 15 * u, ty + th / 2, Math.max(2, 2.6 * u), 0, Math.PI * 2); ctx3d.fill();
       ctx3d.fillStyle = '#bff0ff'; ctx3d.textAlign = 'center'; ctx3d.textBaseline = 'middle';
-      ctx3d.font = `700 ${11 * u}px system-ui, sans-serif`;
-      ctx3d.fillText(textoCorto3d(avisoToast3d, tw - 24 * u), w / 2, ty + th / 2);
+      ctx3d.fillText(textoToast, w / 2 + 5 * u, ty + th / 2);
     }
 
     if (!conGps && ruta) {
@@ -4413,9 +5105,10 @@
   }
 
   function dibujar3d() {
-    // El 3D sigue el mismo criterio de día/noche que el mapa: así la vista
-    // nocturna no se queda siempre en modo día.
-    modoNoche3d = temaInicial();
+    // El 3D sigue el mismo criterio de día/noche que el mapa mientras el
+    // conductor no haya usado el botón sol/luna. Antes se sobrescribía en
+    // cada fotograma y ese botón no hacía nada.
+    modoNoche3d = modoNoche3dManual ?? temaInicial();
     if (!ctx3d || !canvas3d) return;
     const cw = canvas3d.clientWidth || window.innerWidth;
     const ch = canvas3d.clientHeight || window.innerHeight;
@@ -4438,12 +5131,23 @@
     }
     const idx = indiceActual3d();
     const tipo = tipoVia3dActual(idx);
-    if (tipo !== tipoVia3dAnterior) {
+    const cambioTipo = tipo !== tipoVia3dAnterior;
+    tipoVia3d = tipo;
+    if (navegando && ultimaPos && (tipo === 'pueblo' || tipo === 'ciudad' || tipo === 'montana')) {
+      actualizarLocalidad3d();
+    }
+    if (cambioTipo) {
       tipoVia3dAnterior = tipo;
-      avisoToast3d = etiquetaTipoVia3d(tipo);
+      if (tipo === 'pueblo' || tipo === 'ciudad') {
+        const loc = localidadFresca3d();
+        avisoToast3d = loc?.nombre ? `Entrando en ${loc.nombre}` : etiquetaTipoVia3d(tipo);
+        localidadAvisada3d = loc?.nombre || '';
+      } else {
+        avisoToast3d = etiquetaTipoVia3d(tipo);
+        if (tipo !== 'montana') localidadAvisada3d = '';
+      }
       avisoToast3dHasta = performance.now() + 4200;
     }
-    tipoVia3d = tipo;
     // Horizonte alto y cámara elevada: la calzada llena la escena sin
     // convertirse en una cuesta. En ciudad se sube para dejar ver edificios.
     // En horizontal el horizonte baja para que la tarjeta superior no tape el
@@ -4458,8 +5162,10 @@
     // derecha no deben tapar la salida cuando la calzada se abre.
     dibujarMobiliarioUrbano3d(w, h, tipo);
     dibujarRamalSalida3d(w, h);
+    dibujarTrafico3d(w, h, tipo);
     dibujarSenalesDetalle3d(w, h, horizonte);
     dibujarCocheGt4Detalle3d(w, h);
+    dibujarVineta3d(w, h);
     dibujarHud3d(w, h);
   }
 
@@ -4478,7 +5184,7 @@
   }
 
   function iniciar3d() {
-    modoNoche3d = temaInicial();
+    modoNoche3d = modoNoche3dManual ?? temaInicial();
     if (!init3d()) return;
     // Un solo modo de vista a la vez: si AR está abierto, se cierra.
     if (typeof vistaArActiva !== 'undefined' && vistaArActiva && typeof detenerAr === 'function') detenerAr(true);

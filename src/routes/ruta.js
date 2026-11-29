@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { mapearGeocode } from '../lib/ruta_geo.js';
+import { localidadDe, mapearGeocode } from '../lib/ruta_geo.js';
 
 // La sección «Ruta» usa datos libres de OpenStreetMap. Las peticiones salen
 // del servidor y no del móvil por dos motivos: Nominatim exige un User-Agent
@@ -283,6 +283,36 @@ router.get('/geocode', async (req, res) => {
     res.json({ results });
   } catch (_e) {
     res.status(502).json({ error: 'No se pudo buscar el destino ahora mismo' });
+  }
+});
+
+// --------------------------------------------------------------- localidad
+// El modo 3D necesita saber en qué pueblo está para poner su nombre real en el
+// cartel de entrada. Se consulta al servidor, que cachea por kilómetro y así no
+// castiga a Nominatim con una petición por fotograma.
+router.get('/localidad', async (req, res) => {
+  const lat = num(req.query.lat, -90, 90);
+  const lon = num(req.query.lon, -180, 180);
+  if (lat === null || lon === null) return res.status(400).json({ error: 'Faltan coordenadas' });
+
+  const clave = `loc|${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const guardado = leer(clave);
+  if (guardado) return res.json({ localidad: guardado.vacio ? null : guardado, cached: true });
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14&addressdetails=1&accept-language=es`;
+    const datos = await pedirJsonReintento(url, 9000);
+    const localidad = localidadDe(datos);
+    if (!localidad) {
+      // Una celda sin núcleo de población se recuerda unos minutos: el 3D no
+      // debe convertirla en una petición a Nominatim cada pocos segundos.
+      recordar(clave, 10 * 60 * 1000, { vacio: true });
+      return res.json({ localidad: null });
+    }
+    recordar(clave, 12 * 60 * 60 * 1000, localidad);
+    return res.json({ localidad });
+  } catch (_e) {
+    return res.status(502).json({ error: 'No se pudo identificar la localidad' });
   }
 });
 
