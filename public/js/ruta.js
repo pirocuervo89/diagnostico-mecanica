@@ -1808,6 +1808,8 @@
   let radarProximo3d = null;
   let radarDistancia3d = Infinity;
   let avisoToast3d = '';
+
+  // Genera señales de radar para cámaras de velocidad y peligros\n  function generarRadares3d() {\n    const ruta = rutaActiva();\n    if (!ruta || !ruta.radar) return [];\n    const radares = [];\n    for (const r of ruta.radar) {\n      const urgencia = r.modifier || 0.5;\n      radares.push({ dist: r.distance, urgencia });\n    }\n    // Ordenar por distancia (más cercano primero)\n    radares.sort((a, b) => a.dist - b.dist);\n    return radares;\n }\n
   let avisoToast3dHasta = 0;
   let ultimoExceso3d = 0;
   let gasolineras3d = [];
@@ -3908,6 +3910,33 @@
         const y = Math.max(136, Math.min(h * 0.30, horizonte - al - 6));
         const poste = Math.max(10, Math.min(h * 0.14, 4.5 * p.escala));
         ctx3d.fillStyle = 'rgba(120,134,140,.8)';
+    // Radar warnings for speed cameras and hazards
+    const radares = generarRadares3d();
+    radares.forEach(r => {
+      const p = puntoPorS3d(r.dist);
+      if (!p) return;
+      const rRadio = Math.max(12, Math.min(24, r.urgencia * 18));
+      const x = Math.max(rRadio + 8, Math.min(w - rRadio - 8, p.x));
+      const y = Math.max(horizonte + 20, Math.min(h * 0.25, p.y - rRadio));
+      const urgencia = r.urgencia || 0.5;
+      ctx3d.fillStyle = `rgba(239,68,68,${0.6 + urgencia * 0.4})`;
+      ctx3d.beginPath();
+      ctx3d.moveTo(x, y);
+      ctx3d.lineTo(x - rRadio, y + rRadio);
+      ctx3d.lineTo(x + rRadio, y + rRadio);
+      ctx3d.closePath();
+      ctx3d.fill();
+      ctx3d.strokeStyle = '#f8fafc';
+      ctx3d.lineWidth = 2;
+      ctx3d.beginPath();
+      ctx3d.arc(x, y, rRadio, 0, Math.PI * 2);
+      ctx3d.stroke();
+      ctx3d.fillStyle = '#fff';
+      ctx3d.font = `bold ${Math.max(10, rRadio * 1.2)}px system-ui, sans-serif`;
+      ctx3d.textAlign = 'center';
+      ctx3d.textBaseline = 'middle';
+      ctx3d.fillText('⚠', x, y);
+    });
         ctx3d.fillRect(x + an * 0.14, y + al, Math.max(2, an * 0.017), poste);
         ctx3d.fillRect(x + an * 0.83, y + al, Math.max(2, an * 0.017), poste);
         ctx3d.save();
