@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="/css/halo.css?v=20261120b">
   <link rel="stylesheet" href="/css/ruta.css?v=20261129a6">
   <link rel="stylesheet" href="/css/admin.css?v=20261129b1">
-  <link rel="stylesheet" href="/css/centinela.css?v=20261125a2">
+  <link rel="stylesheet" href="/css/centinela.css?v=20261130a1">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261122c">
   <link rel="stylesheet" href="/css/movil-ligero.css?v=20261121a">
   <meta property="og:type" content="website">  <meta property="og:site_name" content="Diagnóstico y Mecánica">
@@ -2270,12 +2270,13 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </button>
         <div class="cent-meta" id="centMeta">
           <span id="centStatus" role="status" aria-live="polite">Desarmado. No se está grabando.</span>
-          <span id="centDeteccion" class="cent-detector-badge">Detección: esperando armado.</span>
+          <span id="centDeteccion">Detección: esperando armado.</span>
+          <span id="centUso">Calculando almacenamiento…</span>
         </div>
         <div class="cent-quick" id="centQuick">
-          <button id="centProbar" class="cent-btn cent-btn-glass" type="button">Probar grab.<span></span></button>
-          <button id="centMantener" class="cent-btn cent-btn-soft" type="button">Pantalla encendida</button>
-          <button id="centAvisos" class="cent-btn cent-btn-soft" type="button">Avisos</button>
+          <button id="centProbar" class="btn ghost" type="button">Probar grabación</button>
+          <button id="centMantener" class="btn ghost" type="button">Mantener pantalla encendida</button>
+          <button id="centAvisos" class="btn ghost" type="button">Activar avisos</button>
         </div>
       </div>
 
@@ -2707,7 +2708,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/tienda.js?v=20261121c"></script>
 <script src="/js/planes.js?v=20261113a"></script>
 <script src="/js/app.js?v=20261129b1"></script>
-<script src="/js/centinela.js?v=20261129a4"></script>
+<script src="/js/centinela.js?v=20261130a1"></script>
 <script src="/js/scroll-debug.js?v=20261111a" defer></script>
 <script src="/js/lighting.js?v=20261105b"></script>
 <script src="/js/tyres.js?v=20261106a"></script>

@@ -321,10 +321,10 @@
   async function actualizarUso() {
     const clips = await listarClips();
     const total = clips.reduce((n, c) => n + (c.blob?.size || 0), 0);
-    el.count.textContent = String(clips.length);
+    if (el.count) el.count.textContent = String(clips.length);
     let persistido = false;
     try { persistido = await navigator.storage?.persisted?.(); } catch (_e) { /* opcional */ }
-    el.uso.textContent = `${clips.length} clip${clips.length === 1 ? '' : 's'} · ${bytes(total)} / ${bytes(LIMITES.MAX_BYTES)} · retención ${LIMITES.MAX_DIAS} días${persistido ? ' · almacenamiento persistente' : ''}`;
+    if (el.uso) el.uso.textContent = `${clips.length} clip${clips.length === 1 ? '' : 's'} · ${bytes(total)} / ${bytes(LIMITES.MAX_BYTES)} · retención ${LIMITES.MAX_DIAS} días${persistido ? ' · almacenamiento persistente' : ''}`;
   }
 
   // ------------------------------------------------------------ galería
@@ -352,7 +352,7 @@
       p.className = 'muted';
       p.textContent = 'Todavía no hay clips. Al detectar un evento se guardará aquí, solo en este dispositivo.';
       el.gallery.appendChild(p);
-      el.count.textContent = '0';
+      if (el.count) el.count.textContent = '0';
       return;
     }
     for (const clip of clips) {
@@ -402,7 +402,7 @@
       art.appendChild(info);
       el.gallery.appendChild(art);
     }
-    el.count.textContent = String(clips.length);
+    if (el.count) el.count.textContent = String(clips.length);
   }
 
   async function compartirClip(id) {
