@@ -602,11 +602,13 @@
     // Un fix de 150 m de radio no sirve para navegar: movería el coche a otra
     // calle. Si ya hay una posición reciente, se conserva y se espera a uno
     // mejor; si es el primero, se acepta para no dejar el mapa vacío.
+    ultimaPrecision = precision ?? ultimaPrecision;
     if (!esRespaldo && precision && precision > 120 && ultimaPos && ahora - ultimaVez < 12000) {
       if (elGps) elGps.title = `Señal GPS débil (±${Math.round(precision)} m). Acércate al exterior.`;
-      return;
+      // Continuamos con el procesamiento aunque la señal sea débil;
+      // el return aquí hizo que el GPS pareciera 'no va' al saltarse
+      // el resto del flujo (marcador, velocidad, indicaciones).
     }
-    ultimaPrecision = precision ?? ultimaPrecision;
     // Con un fix de más de 80 m no se dan indicaciones habladas: la posición
     // puede estar en la calle de al lado y la voz mandaría el giro equivocado.
     if (navegando && !esRespaldo && ultimaPrecision > 80 && ahora - ultimoAvisoPrecision > 30000) {
@@ -624,7 +626,9 @@
       const salto = distancia(ultimaPos.lat, ultimaPos.lon, lat, lon);
       const dtSalto = (ahora - (ultimaVez || ahora)) / 1000;
       const velMs = Number.isFinite(speed) && speed !== null ? speed : 0;
-      if (yo && salto < 1.5 && velMs < 1.2 && dtSalto < 4) return;
+      // Filtramos microsaltos solo si llevamos moviéndonos un rato.
+      // Si apenas empezamos (dtSalto < 2), permitimos el fix para no bloquear el GPS.
+      if (dtSalto >= 2 && salto < 1.5 && velMs < 1.2 && dtSalto < 4) return;
     }
     if (ultimaPos) {
       if (Number.isFinite(heading) && heading !== null) rumbo = heading;
