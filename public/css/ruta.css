@@ -3939,6 +3939,182 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 .ruta-shell.ruta-3d-activo.ruta-navegando .ruta-results,
 .ruta-shell.ruta-3d-activo.ruta-navegando .ruta-recientes { display: none !important; }
 
+/* GPS Mode Transitions and Neon Enhancements */
+
+/* Transitions between day/night mode with smooth animation */
+.ruta-shell.transitioning {
+  transition: background-color .4s ease, color .4s ease !important;
+}
+
+/* Day/night toggle with neon pulse */
+#rutaNoche.transitioning::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #0a0a20, #1a1a35);
+  opacity: 0;
+  animation: nochePulse .6s ease forwards;
+  pointer-events: none;
+}\n@keyframes nochePulse {
+  to {
+    opacity: .3;
+  }
+}
+
+/* 3D mode entrance animation */
+.ruta-shell.ruta-3d-entrando .ruta-3d {
+  animation: entrada3D .8s cubic-bezier(.23, 1, .32, 1) forwards;
+  opacity: 0;
+}
+@keyframes entrada3D {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* AR mode glow effect */
+.ruta-shell.ruta-ar-activo .ruta-hud {
+  box-shadow: 0 0 60px 0 rgba(56, 225, 255, .4), 0 0 100px 0 rgba(56, 225, 255, .2);
+  border-radius: 24px;
+  transition: box-shadow .3s ease;
+}
+
+/* Banner con animación de pulso cuando hay indicación */
+.ruta-banner.pulsando {
+  animation: bannerPulse 2s ease infinite;
+}
+@keyframes bannerPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .7; }
+}
+
+/* Compass needle rotation smooth */
+.ruta-brujula * {
+  transition: transform .1s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* Speedometer smooth change */
+.ruta-speed b {
+  transition: color .3s ease, text-shadow .3s ease;
+}
+.ruta-speed.exceso {
+  color: #ff6b35;
+  text-shadow: 0 0 20px #ff6b35;
+}
+
+/* FAB buttons neon glow */
+.ruta-fab {
+  position: relative;
+  overflow: hidden;
+}
+.ruta-fab::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #38e1ff, #2acee1);
+  z-index: -1;
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+.ruta-fab:focus-visible::before,
+.ruta-fab:hover::before {
+  opacity: .15;
+}
+
+/* Active route path animation */
+.ruta-ruta-glow {
+  stroke: url(#ruta-gradient);
+  stroke-width: 4;
+  opacity: 0;
+  animation: rutaGlow 2s ease infinite;
+}
+@keyframes rutaGlow {
+  0%, 100% { opacity: .6; }
+  50% { opacity: 1; }
+}
+
+/* Route progress bar */
+.ruta-progreso-bar {
+  height: 4px;
+  background: linear-gradient(90deg, #38e1ff, #2acee1, #06b6e5);
+  background-size: 200% 100%;
+  animation: progresoMove 8s linear infinite;
+  border-radius: 9999px;
+  box-shadow: 0 0 15px rgba(56, 225, 255, .5);
+}
+@keyframes progresoMove {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* Voice indicator pulse */
+.ruta-voz-indicador {
+  width: 8px;
+  height: 8px;
+  background: #38e1ff;
+  border-radius: 50%;
+  animation: vozPulse 1s ease infinite;
+}
+@keyframes vozPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .3; transform: scale(1.5); }
+}
+
+/* Better search results animations */
+.ruta-result:hover {
+  background: rgba(56, 225, 255, .15);
+  transform: translateX(4px);
+  transition: all .2s ease;
+}
+
+/* Recent items card flip */
+.ruta-reciente:hover {
+  background: rgba(56, 225, 255, .1);
+  border-radius: 12px;
+  padding: 6px 12px;
+  margin: 4px 0;
+}
+
+/* Panel slide-in animations */
+.ruta-panel.entrando {
+  animation: panelSlide .4s cubic-bezier(.4, 0, .2, 1) forwards;
+  opacity: 0;
+  transform: translateY(20px);
+}
+@keyframes panelSlide {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Improved GPS precision indicator */
+#rutaGps.precision-bueno { color: #22c55e; }
+#rutaGps.precision-mal { color: #ff6b35; }
+#rutaGps.precision-regular { color: #eab308; }
+
+/* Night mode enhancements for GPS */
+.ruta-shell[data-tema="noche"] .ruta-banner {
+  background: rgba(10, 10, 32, .8);
+  border: 1px solid rgba(56, 225, 255, .3);
+}
+
+/* Reduced motion fallback */
+@media (prefers-reduced-motion: reduce) {
+  .ruta-shell *, 
+  .ruta-fab::before, 
+  .ruta-banner.pulsando, 
+  .ruta-progreso-bar, 
+  .ruta-voz-indicador {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Resumen de llegada: sustituye al panel de inicio cuando termina la ruta. */
 .ruta-llegada {
   display: grid;

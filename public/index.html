@@ -2048,7 +2048,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <button id="rutaSalirNav" class="ruta-salir-nav" type="button" aria-label="Salir de la navegación y cambiar el destino" title="Salir y cambiar destino"><span aria-hidden="true">←</span> Cambiar destino</button>
         <form id="rutaBuscar" class="ruta-search" role="search">
           <input id="rutaDestino" type="search" autocomplete="off" placeholder="¿A dónde vas?" aria-label="Destino">
-          <button type="button" id="rutaMicro" class="ruta-mic" aria-label="Decir el destino por voz" title="Decir el destino por voz"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <button type="button" id="rutaMicro" class="ruta-mic" aria-label="Decir el destino por voz" title="Decir el destino por voz"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="ruta-voz-indicador" hidden></span></button>
           <button type="submit" aria-label="Buscar destino"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
         </form>
         <div id="rutaRecientes" class="ruta-recientes" hidden></div>
@@ -2067,6 +2067,12 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <button id="ruta3dToggle" class="ruta-fab ruta-fab-3d" type="button" aria-pressed="false" aria-label="Vista 3D con coche y carretera" title="Vista 3D con coche y carretera">🚗</button>
         <button id="rutaArToggle" class="ruta-fab ruta-fab-ar" type="button" aria-pressed="false" aria-label="ADAS cámara completa" title="ADAS: cámara, carril y ruta">🎮</button>
         <button id="rutaParar" class="ruta-fab ruta-fab-parar" type="button" aria-label="Detener navegación" title="Detener navegación" hidden>⏹</button>
+
+        <!-- Voice indicator when GPS is active -->
+        <div id="rutaModoVoz" class="ruta-modo-voz" hidden aria-live="polite" aria-atomic="true">
+          <span class="ruta-voz-texto">Voz GPS activa</span>
+          <span class="ruta-voz-flecha">↑</span>
+        </div>
         <button id="rutaDemo" class="ruta-fab ruta-fab-demo" type="button" aria-pressed="false" aria-label="Modo demostración" title="Modo demostración">▶️</button>
         <button id="rutaCalibrar" class="ruta-fab ruta-fab-calibrar" type="button" aria-label="Calibrar AR" title="Calibrar AR con la orientación del móvil">🎯</button>
         <button id="rutaAnchoBtn" class="ruta-fab ruta-fab-ancho" type="button" aria-label="Calibrar ancho de carril" title="Calibrar ancho de carril en metros">📏</button>

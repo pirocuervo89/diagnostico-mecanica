@@ -87,13 +87,23 @@ function ejecutarMaya(acciones) {
       const que = String(accion.que || '').trim();
       showView('ruta');
       setTimeout(() => window.Ruta?.irA?.(que), 700);
+      // Auto-start voice GPS with destination
+      if (que && que.length > 3) {
+        setTimeout(() => window.Ruta?.vozMaya?.(que), 100);
+      }
     } else if (hacer === 'navegacion') {
       // La IA puede arrancar o parar la navegación sin que el usuario toque el botón.
       const acc = String(accion.accion || accion.que || '').toLowerCase();
       showView('ruta');
       setTimeout(() => {
-        if (/para|det[eé]n|stop/.test(acc)) window.Ruta?.detenerNavegacion?.();
-        else window.Ruta?.iniciarNavegacion?.();
+        const tieneDestino = Boolean(destinoCoord || elDestino.value?.trim());
+        if (/para|det[eé]n|stop/.test(acc)) {
+          window.Ruta?.detenerNavegacion?.();
+          try { document.getElementById('rutaModoVoz')?.setAttribute('hidden', 'true'); } catch (_e) {}
+        } else {
+          window.Ruta?.iniciarNavegacion?.();
+          try { document.getElementById('rutaModoVoz')?.removeAttribute('hidden'); } catch (_e) {}
+        }
       }, 400);
     } else if (hacer === 'reportar') {
       const kind = String(accion.kind || accion.que || 'peligro').toLowerCase();
@@ -101,6 +111,8 @@ function ejecutarMaya(acciones) {
     } else if (hacer === 'voz_gps') {
       const activa = !/off|silencio|mute/.test(String(accion.accion || '').toLowerCase());
       window.Ruta?.voz?.(activa);
+      // Update voice button UI
+      try { pintarBotonVoz(activa); } catch (_e) {}
     } else if (hacer === 'pantalla_completa') {
       window.Ruta?.pantallaCompleta?.();
     } else if (hacer === 'probar') {

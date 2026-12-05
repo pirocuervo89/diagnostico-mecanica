@@ -8218,6 +8218,38 @@
     } : null,
     // Para pruebas y para Maya: fuerza o consulta la voz sin tocar la UI.
     voz: (activa) => { if (typeof activa === 'boolean' && activa !== vozActiva) alternarVoz(); return vozActiva; },
+    // MAYA voice GPS integration: voice commands for navigation
+    vozMaya: (comando) => {
+      const cmd = String(comando || '').toLowerCase();
+      // "llévame a <destino>" o "lleva a <destino>"
+      const match = cmd.match(/\b(llévame a|lleva a|llevame a|cómo llego a|dirección para|para|hasta)\s+(.+)/i);
+      if (match) {
+        const destino = match[2];
+        elDestino.value = destino;
+        buscar(destino);
+        fijarDestino = true;
+        setTimeout(() => { if (!navegando) alternarNavegacion(); }, 1500);
+        decir(`Arrancamos hacia ${destino}`);
+      }
+      // "buscar <destino>"
+      else if (/\bbuscar\b/.test(cmd) && cmd.length > 6) {
+        const q = cmd.replace(/\bbuscar\b/i, '').trim();
+        if (q.length >= 3) {
+          buscar(q);
+          decir(`Buscando ${q}`);
+        }
+      }
+      // detener navegación
+      else if (/\bdetener|para|stop\b/.test(cmd)) {
+        window.Ruta?.detenerNavegacion?.();
+        detenerNavegacion();
+        decir('Navegación detenida');
+      }
+      // solo consulta de voz actual
+      else if (/\b(voz|indicación|dirección)\b/.test(cmd)) {
+        decir(`Indicaciones ${vozActiva ? 'activadas' : 'silenciadas'}, velocidad ${Math.round(velocidad)} km/h`);
+      }
+    },
     incidencias: () => avisos.filter(a => a.origen === 'comunidad'),
     // Giro del mapa: sin argumento consulta; con grados lo fija a mano.
     rumbo: (grados) => {
