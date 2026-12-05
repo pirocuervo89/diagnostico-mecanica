@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import Stripe from 'stripe';
 import { PLANS, PLAN_ORDER, planState, planById } from '../lib/plans.js';
-import { db, userFromSession } from '../lib/forum_db.js';
+import { db, userFromSession, savePaidOrder } from '../lib/forum_db.js';
 
 const SESSION_COOKIE = 'dym_forum_session';
 
@@ -136,7 +136,9 @@ function markOrderPaid(orderId, sessionId) {
     }
   }
   if (changed) writeOrders(orders);
-  return orders.find(order => (orderId && order.id === orderId) || (sessionId && order.sessionId === sessionId)) || null;
+  const order = orders.find(order => (orderId && order.id === orderId) || (sessionId && order.sessionId === sessionId)) || null;
+  if (order?.paid) savePaidOrder(order);
+  return order;
 }
 
 // Completa un pedido pagado con los datos reales de Stripe: método, tarjeta,
@@ -177,7 +179,9 @@ export async function enrichOrderWithStripe({ orderId = '', sessionId = '', stri
     paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : (paymentIntent?.id || ''),
     stripeSyncedAt: new Date().toISOString()
   };
-  writeOrders(orders.map(o => (o.id === order.id ? { ...o, ...patch } : o)));
+  const updated = { ...order, ...patch };
+  writeOrders(orders.map(o => (o.id === order.id ? updated : o)));
+  savePaidOrder(updated);
   return patch;
 }
 

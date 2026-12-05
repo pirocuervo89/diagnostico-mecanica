@@ -92,6 +92,32 @@ db.exec(`
     updated_at TEXT NOT NULL
   );
 
+  -- Copia duradera de las ventas: orders.json vive en el disco efímero de
+  -- Render, pero esta tabla entra en el respaldo de SQLite.
+  CREATE TABLE IF NOT EXISTS sales (
+    order_id TEXT PRIMARY KEY,
+    paid_at TEXT NOT NULL,
+    created_at TEXT,
+    amount_cents INTEGER NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'eur',
+    email TEXT NOT NULL DEFAULT '',
+    product TEXT NOT NULL DEFAULT '',
+    payment_method TEXT NOT NULL DEFAULT '',
+    card_brand TEXT NOT NULL DEFAULT '',
+    card_last4 TEXT NOT NULL DEFAULT '',
+    wallet TEXT NOT NULL DEFAULT '',
+    receipt_url TEXT NOT NULL DEFAULT '',
+    fee_cents INTEGER,
+    net_cents INTEGER,
+    session_id TEXT NOT NULL DEFAULT '',
+    customer_name TEXT NOT NULL DEFAULT '',
+    customer_country TEXT NOT NULL DEFAULT '',
+    synced_at TEXT,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_sales_paid_at ON sales(paid_at);
+
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -678,6 +704,99 @@ export function updateTaskStatus(id, status) {
   const info = db.prepare('UPDATE admin_tasks SET status = ?, updated_at = ? WHERE id = ?').run(clean, nowISO(), Number(id));
   if (!info.changes) return null;
   return taskById(Number(id));
+}
+
+function saleCents(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Guarda o actualiza una venta pagada. Es idempotente: el webhook, la vuelta
+// de Stripe y la sincronización pueden llamarla varias veces sin duplicar.
+export function savePaidOrder(order = {}) {
+  if (!order || order.paid !== true || !order.id) return null;
+  const report = order.report || {};
+  const vehicle = report.vehicle || report.coche || {};
+  const product = cleanText(
+    order.product || `${vehicle.brand || vehicle.marca || report.brand || ''} ${vehicle.model || vehicle.modelo || report.model || ''}`.trim(),
+    160
+  ) || 'Informe técnico PRO';
+  const now = nowISO();
+  const fee = saleCents(order.stripeFeeCents ?? order.feeCents);
+  const net = saleCents(order.stripeNetCents ?? order.netCents);
+  db.prepare(`
+    INSERT INTO sales (
+      order_id, paid_at, created_at, amount_cents, currency, email, product,
+      payment_method, card_brand, card_last4, wallet, receipt_url, fee_cents,
+      net_cents, session_id, customer_name, customer_country, synced_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(order_id) DO UPDATE SET
+      paid_at = excluded.paid_at,
+      created_at = excluded.created_at,
+      amount_cents = excluded.amount_cents,
+      currency = excluded.currency,
+      email = excluded.email,
+      product = excluded.product,
+      payment_method = excluded.payment_method,
+      card_brand = excluded.card_brand,
+      card_last4 = excluded.card_last4,
+      wallet = excluded.wallet,
+      receipt_url = excluded.receipt_url,
+      fee_cents = excluded.fee_cents,
+      net_cents = excluded.net_cents,
+      session_id = excluded.session_id,
+      customer_name = excluded.customer_name,
+      customer_country = excluded.customer_country,
+      synced_at = excluded.synced_at,
+      updated_at = excluded.updated_at
+  `).run(
+    String(order.id),
+    order.paidAt || order.createdAt || now,
+    order.createdAt || null,
+    Math.round(Number(order.amount) || 0),
+    String(order.currency || 'eur').toLowerCase(),
+    cleanText(order.email, 200),
+    product,
+    cleanText(order.paymentMethod, 80),
+    cleanText(order.cardBrand, 40),
+    cleanText(order.cardLast4, 8),
+    cleanText(order.wallet, 40),
+    cleanText(order.receiptUrl, 500),
+    fee,
+    net,
+    cleanText(order.sessionId || order.stripeSessionId, 200),
+    cleanText(order.customerName, 120),
+    cleanText(order.customerCountry || order.country, 8),
+    order.stripeSyncedAt || order.syncedAt || null,
+    now
+  );
+  return String(order.id);
+}
+
+export function listSales(limit = 2000) {
+  const n = Math.max(1, Math.min(5000, Number(limit) || 2000));
+  return db.prepare('SELECT * FROM sales ORDER BY paid_at DESC LIMIT ?').all(n).map(row => ({
+    id: row.order_id,
+    paidAt: row.paid_at,
+    createdAt: row.created_at,
+    amount: Number(row.amount_cents) || 0,
+    currency: row.currency,
+    email: row.email,
+    product: row.product,
+    paymentMethod: row.payment_method,
+    cardBrand: row.card_brand,
+    cardLast4: row.card_last4,
+    wallet: row.wallet,
+    receiptUrl: row.receipt_url,
+    feeCents: row.fee_cents === null ? null : Number(row.fee_cents),
+    netCents: row.net_cents === null ? null : Number(row.net_cents),
+    sessionId: row.session_id,
+    customerName: row.customer_name,
+    country: row.customer_country,
+    syncedAt: row.synced_at,
+    updatedAt: row.updated_at
+  }));
 }
 
 export function registerUser({ username, displayName, password }, meta = {}) {

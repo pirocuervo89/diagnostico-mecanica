@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   userFromSession, loginUser, createSession, deleteSession, changeCredentials,
   registrationState, ensureEnvAdmin, envAdminConfigured, visitStats,
-  errorStats, listTasks, createTask, updateTaskStatus
+  errorStats, listTasks, createTask, updateTaskStatus, listSales, savePaidOrder
 } from '../lib/forum_db.js';
 import { getGA4Data } from '../lib/ga4_api.js';
 import { syncPaidOrdersFromStripe } from './payments.js';
@@ -131,13 +131,6 @@ function numOrNull(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-function orderProduct(order) {
-  const report = order.report || {};
-  const vehicle = report.vehicle || report.coche || {};
-  const label = `${vehicle.brand || vehicle.marca || report.brand || ''} ${vehicle.model || vehicle.modelo || report.model || ''}`.trim();
-  return label || String(process.env.REPORT_PRODUCT_NAME || 'Informe técnico PRO');
-}
-
 function paymentLabel(order) {
   const method = String(order.paymentMethod || (order.sessionId ? 'Stripe' : 'No registrado')).trim();
   const card = order.cardBrand ? `${order.cardBrand}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''}` : '';
@@ -147,31 +140,38 @@ function paymentLabel(order) {
 
 function buildAccounting() {
   const all = allOrders();
-  const paid = all.filter(order => order && order.paid === true);
-  const currency = String(process.env.REPORT_CURRENCY || paid[0]?.currency || 'eur').toLowerCase();
-  const orders = paid
-    .slice()
-    .sort((a, b) => new Date(b.paidAt || b.createdAt || 0) - new Date(a.paidAt || a.createdAt || 0))
-    .map(order => ({
+  // Los pedidos viejos viven solo en orders.json. Se importan una vez a la
+  // tabla respaldada para que un reinicio de Render no borre la contabilidad.
+  const known = new Set(listSales(5000).map(sale => sale.id));
+  for (const order of all) {
+    if (order && order.paid === true && !known.has(String(order.id))) savePaidOrder(order);
+  }
+  const stored = listSales(5000);
+  const currency = String(process.env.REPORT_CURRENCY || stored[0]?.currency || all.find(order => order?.paid)?.currency || 'eur').toLowerCase();
+  const orders = stored.map(order => {
+    const amount = Number(order.amount) || 0;
+    const fee = numOrNull(order.feeCents);
+    return {
       id: String(order.id || ''),
       paidAt: order.paidAt || order.createdAt || null,
       createdAt: order.createdAt || null,
-      product: orderProduct(order),
-      amount: Number(order.amount) || 0,
+      product: String(order.product || 'Informe técnico PRO'),
+      amount,
       currency: String(order.currency || currency).toLowerCase(),
       email: String(order.email || ''),
       customerName: String(order.customerName || ''),
-      country: String(order.customerCountry || ''),
+      country: String(order.country || ''),
       method: paymentLabel(order),
       paymentMethod: String(order.paymentMethod || ''),
       cardBrand: String(order.cardBrand || ''),
       cardLast4: String(order.cardLast4 || ''),
       wallet: String(order.wallet || ''),
       receiptUrl: String(order.receiptUrl || ''),
-      feeCents: numOrNull(order.stripeFeeCents),
-      netCents: numOrNull(order.stripeNetCents),
+      feeCents: fee,
+      netCents: numOrNull(order.netCents) ?? (fee === null ? null : amount - fee),
       sessionId: String(order.sessionId || '')
-    }));
+    };
+  });
 
   const grossCents = orders.reduce((sum, order) => sum + order.amount, 0);
   const feeCents = orders.reduce((sum, order) => sum + (order.feeCents || 0), 0);
