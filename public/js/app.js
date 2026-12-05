@@ -4139,7 +4139,7 @@ async function initObdProtocols() {
       }
       select.value = (data.protocols || []).some(p => p.code === current) ? current : (data.recommended || 'ATSP0');
     }
-    const labels = { recomendado: 'Recomendado', estandar: 'Estándar OBD-II', especial: 'Vehículo pesado' };
+    const labels = { recomendado: 'Recomendado', estandar: 'Estándar OBD-II', especial: 'Especial / vehículo pesado' };
     box.innerHTML = (data.protocols || []).map(p => `
       <article class="obd-protocol ${esc(p.state)}">
         <div class="obd-protocol-head">
@@ -4167,7 +4167,7 @@ function renderObdScanners() {
   if (!box) return;
   const items = obdScannersCache
     .filter(item => item.forWeb && /adaptador/i.test(item.type))
-    .sort((a, b) => a.price - b.price);
+    .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
   if (!items.length) {
     box.innerHTML = '<div class="notice">No hay adaptadores compatibles disponibles.</div>';
     return;
@@ -4216,7 +4216,7 @@ async function initObdScanners() {
     obdScannersCache = data.items || [];
     const items = obdScannersCache
       .filter(item => item.forWeb && /adaptador/i.test(item.type))
-      .sort((a, b) => a.price - b.price);
+      .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     const count = $('#obdAdapterCount');
     if (count) {
       count.textContent = items.length
@@ -4243,7 +4243,7 @@ async function initHomeScanners() {
     const data = await api('/api/obd/scanners');
     const items = (data.items || [])
       .filter(item => item.forWeb && /adaptador/i.test(item.type || ''))
-      .sort((a, b) => a.price - b.price);
+      .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     if (!items.length) {
       box.innerHTML = '<div class="notice">No hay adaptadores compatibles ahora mismo.</div>';
       return;
@@ -4362,6 +4362,31 @@ function initOBD() {
     try { window.dispatchEvent(new CustomEvent('obd:dtcs', { detail: datos })); } catch (_e) { /* nada */ }
   }
   try { window.OBDEstado = JSON.parse(localStorage.getItem('dm_obd_ultimo') || 'null'); } catch (_e) { window.OBDEstado = null; }
+
+  // Prueba real del protocolo elegido: no promete compatibilidad, la comprueba
+  // contra la ECU y deja claro si respondió o no.
+  $('#obdTestProtocol')?.addEventListener('click', async () => {
+    if (!obdState.connected) {
+      obdSetStatus('Conecta el adaptador antes de probar un protocolo.', 'error');
+      return;
+    }
+    const protocol = $('#obdProtocol')?.value || 'ATSP0';
+    const btn = $('#obdTestProtocol');
+    if (btn) btn.disabled = true;
+    obdSetStatus(`Probando ${protocol} con la ECU...`, 'reading');
+    try {
+      const result = await obdManager.testProtocol(protocol);
+      if (result.ok) {
+        obdSetStatus(`✅ ${result.code} verificado: la ECU responde (${result.protocolName || protocol}).`, 'connected');
+      } else {
+        obdSetStatus(`⚠️ ${result.code}: ${result.error}. Se ha restaurado el protocolo anterior.`, 'connected');
+      }
+    } catch (err) {
+      obdSetStatus(`No se pudo probar el protocolo: ${err.message}`, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 
   $('#obdRead')?.addEventListener('click', async () => {
     if (obdState.reading) return;

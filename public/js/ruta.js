@@ -34,6 +34,8 @@
   let traficoActivo = false;
   let capaRuta = null;
   let capaRutaGlow = null;
+  let capaRutaBorde = null;
+  let capaRutaEje = null;
   let alternativas = [];
   let seleccion = 0;
   let paso = 0;
@@ -1274,11 +1276,24 @@
 
   function pintarRuta(ajustar = true) {
     const ruta = rutaActiva();
-    if (!ruta || !mapa) return;
+    if (!mapa) return;
+    if (!ruta) {
+      for (const capa of [capaRuta, capaRutaGlow, capaRutaBorde, capaRutaEje]) {
+        if (capa) mapa.removeLayer(capa);
+      }
+      capaRuta = capaRutaGlow = capaRutaBorde = capaRutaEje = null;
+      return;
+    }
     if (capaRuta) mapa.removeLayer(capaRuta);
     if (capaRutaGlow) mapa.removeLayer(capaRutaGlow);
-    capaRutaGlow = L.polyline(ruta.geometry, { color: '#38e1ff', weight: 17, opacity: .15, lineCap: 'round' }).addTo(mapa);
-    capaRuta = L.polyline(ruta.geometry, { color: '#5ce6ff', weight: 5, opacity: .96, lineCap: 'round' }).addTo(mapa);
+    if (capaRutaBorde) mapa.removeLayer(capaRutaBorde);
+    if (capaRutaEje) mapa.removeLayer(capaRutaEje);
+    capaRutaGlow = L.polyline(ruta.geometry, { color: '#38e1ff', weight: 19, opacity: .22, lineCap: 'round' }).addTo(mapa);
+    // Casing blanco + línea cian + eje discontinuo: sobre asfalto oscuro y
+    // con sol, una sola línea fina se perdía y no se sabía por dónde iba.
+    capaRutaBorde = L.polyline(ruta.geometry, { color: '#f8fafc', weight: 9, opacity: .92, lineCap: 'round' }).addTo(mapa);
+    capaRuta = L.polyline(ruta.geometry, { color: '#22d3ee', weight: 5, opacity: 1, lineCap: 'round' }).addTo(mapa);
+    capaRutaEje = L.polyline(ruta.geometry, { color: '#0e7490', weight: 2, opacity: .9, dashArray: '2 12', lineCap: 'round' }).addTo(mapa);
     if (ajustar) mapa.fitBounds(capaRuta.getBounds(), { padding: [40, 40] });
   }
 
@@ -2093,7 +2108,9 @@
     let acumAhead = 0;
     for (let i = idxBase; i < segs.length - 1; i += 1) {
       acumAhead += segs[i].dist || 0;
-      if (acumAhead >= 20) { hAhead = segs[i].heading || hAhead; break; }
+      // 45 m de anticipación: con 20 m la curva entraba tarde y el tramo
+      // lejano se cortaba antes de que se viera el giro.
+      if (acumAhead >= 45) { hAhead = segs[i].heading || hAhead; break; }
     }
     const giroAhead = normalizarGrados(hAhead - (base.heading || 0));
     const h0 = ((base.heading || 0) + giroAhead * 0.6) * Math.PI / 180;
@@ -2109,9 +2126,9 @@
       const lateral = dx * Math.cos(h0) - dy * Math.sin(h0);
       if (s < 0.4) return;
       // Si la vía se abre de lado (giro cerrado o cambio de sentido), se corta
-      // antes de dibujar una calzada de canto. 24 m basta para ver el inicio
-      // del giro sin que el tramo lejano acabe como una línea fina.
-      if (Math.abs(lateral) > 24) { cortar = true; return; }
+      // antes de dibujar una calzada de canto. 45 m deja ver la curva entera
+      // en pantalla; con 24 m el giro desaparecía del 3D.
+      if (Math.abs(lateral) > 45) { cortar = true; return; }
       const p = proyectar(s, lateral);
       if (p.x < -w * 0.6 || p.x > w * 1.6) { cortar = true; return; }
       out.push(p);
@@ -4139,6 +4156,64 @@
     }
   }
 
+  // Flechas grandes sobre el asfalto en el sentido de la curva que viene.
+  // La calzada ya sigue la geometría real, pero en pantalla una curva suave se
+  // confunde con una recta; estas flechas la hacen evidente antes de llegar.
+  function dibujarCurvaProxima3d(w, h) {
+    if (!navegando || !carretera3d.length) return;
+    const idx = indiceActual3d();
+    let acum = 0;
+    let giro = 0;
+    let dist = 0;
+    for (let i = idx; i < carretera3d.length - 1 && acum < 110; i += 1) {
+      const seg = carretera3d[i];
+      acum += seg.dist || 8;
+      if (Math.abs(seg.curva || 0) > 2) {
+        if (!dist) dist = acum;
+        giro += seg.curva;
+      }
+    }
+    if (Math.abs(giro) < 14) return;
+    const direccion = giro > 0 ? 'right' : 'left';
+    const distancia = Math.max(16, Math.min(110, dist || acum));
+    const color = '#fbbf24';
+    for (const z of [distancia, distancia + 14, distancia + 28]) {
+      const q = puntoPorS3d(z);
+      if (!q || q.escala < 2) continue;
+      const lado = direccion === 'right' ? 1 : -1;
+      dibujarFlechaSuelo3d(
+        q.x + lado * q.ancho * 0.11,
+        q.y,
+        Math.max(7, Math.min(22, q.ancho * 0.075)),
+        direccion,
+        color,
+        0.88,
+        10
+      );
+    }
+    const p = puntoPorS3d(distancia);
+    if (!p) return;
+    const texto = `${direccion === 'right' ? '↱' : '↰'} Curva a ${Math.round(distancia)} m`;
+    ctx3d.save();
+    ctx3d.font = '800 12px system-ui, sans-serif';
+    const ancho = ctx3d.measureText(texto).width + 18;
+    const x = Math.max(8, Math.min(w - ancho - 8, p.x - ancho / 2));
+    const y = Math.max(h * 0.30, Math.min(h * 0.70, p.y - 34));
+    ctx3d.fillStyle = 'rgba(4,10,18,.82)';
+    ctx3d.beginPath();
+    if (ctx3d.roundRect) ctx3d.roundRect(x, y, ancho, 24, 12);
+    else ctx3d.rect(x, y, ancho, 24);
+    ctx3d.fill();
+    ctx3d.strokeStyle = 'rgba(251,191,36,.55)';
+    ctx3d.lineWidth = 1;
+    ctx3d.stroke();
+    ctx3d.fillStyle = color;
+    ctx3d.textAlign = 'center';
+    ctx3d.textBaseline = 'middle';
+    ctx3d.fillText(texto, x + ancho / 2, y + 12);
+    ctx3d.restore();
+  }
+
   function dibujarCocheGt4Detalle3d(w, h) {
     // El coche va en el carril derecho y apoyado sobre la calzada, no flotando.
     // Primer punto de la calzada a la altura del coche (el 0 es el punto
@@ -5202,6 +5277,7 @@
     dibujarFondoDetalle3d(w, h, horizonte, tipo);
     dibujarEntornoDetalle3d(w, h, horizonte, tipo);
     dibujarCalzadaDetalle3d(w, h, horizonte, tipo);
+    dibujarCurvaProxima3d(w, h);
     // El mobiliario urbano se pinta antes que el ramal: los bloques de la
     // derecha no deben tapar la salida cuando la calzada se abre.
     dibujarMobiliarioUrbano3d(w, h, tipo);
@@ -5511,6 +5587,7 @@
   let ultimoIntentoTexto = 0;
   let senalTexto = '';
   let senalAvisada = '';
+  let pasoPeatonesHasta = 0;
 
   function initVision() {
     if (lienzoVision) return;
@@ -5652,8 +5729,9 @@
     const previos = obstaculosVision.filter(o => o.class === 'cone');
     const usados = new Set();
     const salida = [];
-    const vw = videoAr?.videoWidth || 640;
-    const vh = videoAr?.videoHeight || 480;
+    // Los conos vienen de detectarConosVision, que trabaja en VW×VH.
+    const vw = VW;
+    const vh = VH;
     for (const c of candidatos) {
       let mejor = -1;
       let mejorPunt = 0;
@@ -5983,6 +6061,62 @@
     }
 
     detectarConosVision(datos, ahora);
+    detectarPasoPeatones(datos, ahora);
+  }
+
+  // Paso de peatones: bandas blancas horizontales y paralelas en la parte
+  // baja de la imagen. Es conservador (no avisa por una línea longitudinal) y
+  // solo pinta un aviso visual; no frena ni promete detección perfecta.
+  function detectarPasoPeatones(datos, ahora) {
+    const y0 = Math.round(VH * 0.62);
+    const y1 = Math.round(VH * 0.94);
+    const x0 = Math.round(VW * 0.12);
+    const x1 = Math.round(VW * 0.88);
+    const bandas = [];
+    for (let y = y0; y < y1; y += 1) {
+      let run = 0;
+      let mejor = 0;
+      for (let x = x0; x < x1; x += 1) {
+        const i = (y * VW + x) * 4;
+        const r = datos[i], g = datos[i + 1], b = datos[i + 2];
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        if (mx > 168 && mx - mn < 42 && r > 120 && g > 120 && b > 120) {
+          run += 1;
+          if (run > mejor) mejor = run;
+        } else run = 0;
+      }
+      if (mejor >= (x1 - x0) * 0.28) bandas.push(y);
+    }
+    let grupos = 0;
+    let previo = -10;
+    for (const y of bandas) {
+      if (y - previo > 3) grupos += 1;
+      previo = y;
+    }
+    if (grupos >= 3) pasoPeatonesHasta = ahora + 1200;
+  }
+
+  function dibujarPasoPeatonesAr(w, h) {
+    if (Date.now() >= pasoPeatonesHasta) return;
+    const texto = 'PASO DE PEATONES · PRECAUCIÓN';
+    ctxAr.save();
+    ctxAr.font = `800 ${Math.max(10, Math.min(14, w * 0.028))}px system-ui, sans-serif`;
+    const ancho = ctxAr.measureText(texto).width + 22;
+    const x = (w - ancho) / 2;
+    const y = h * 0.80;
+    ctxAr.fillStyle = 'rgba(4,10,18,.86)';
+    ctxAr.beginPath();
+    if (ctxAr.roundRect) ctxAr.roundRect(x, y, ancho, 26, 13);
+    else ctxAr.rect(x, y, ancho, 26);
+    ctxAr.fill();
+    ctxAr.strokeStyle = 'rgba(251,191,36,.7)';
+    ctxAr.lineWidth = 1.2;
+    ctxAr.stroke();
+    ctxAr.fillStyle = '#fbbf24';
+    ctxAr.textAlign = 'center';
+    ctxAr.textBaseline = 'middle';
+    ctxAr.fillText(texto, w / 2, y + 13);
+    ctxAr.restore();
   }
 
   function dibujarVision(w, h) {
@@ -6202,6 +6336,10 @@
       bufferL = [];
       bufferR = [];
       carrilSuave = null;
+      carrilInfo = null;
+      carrilBuenas = 0;
+      carrilMalas = 0;
+      pasoPeatonesHasta = 0;
       deteccionesAr = [];
       obstaculosVision = [];
       siguienteTrackId = 1;
@@ -6266,6 +6404,7 @@
     bufferL = [];
     bufferR = [];
     carrilBias = 0;
+    pasoPeatonesHasta = 0;
     const panelAnchoDetener = document.getElementById('rutaAnchoPanel');
     if (panelAnchoDetener) panelAnchoDetener.hidden = true;
     carrilBuenas = 0;
@@ -6312,6 +6451,7 @@
 
   const ETIQUETAS_COCO = {
     person: 'persona', bicycle: 'bici', car: 'coche', motorcycle: 'moto',
+    scooter: 'patinete', skateboard: 'patinete',
     bus: 'autobús', train: 'tren', truck: 'camión', boat: 'barco',
     'traffic light': 'semáforo', 'stop sign': 'stop', 'fire hydrant': 'hidrante',
     dog: 'perro', cat: 'gato', horse: 'caballo', cow: 'vaca',
@@ -6329,7 +6469,7 @@
   // La usan AR y 3D leyendo el mismo deteccionesAr.
   // Clases que pueden invadir el carril. El perro y el cono también cuentan:
   // son obstáculos reales, no adornos del arcén.
-  const CLASES_RIESGO = new Set(['car', 'truck', 'bus', 'motorcycle', 'bicycle', 'person', 'dog', 'cone']);
+  const CLASES_RIESGO = new Set(['car', 'truck', 'bus', 'motorcycle', 'bicycle', 'scooter', 'skateboard', 'person', 'dog', 'cone']);
 
   function capitalizar(texto) {
     const t = String(texto || '');
@@ -6344,19 +6484,18 @@
     const bbox = d && d.bbox;
     if (!Array.isArray(bbox) || bbox.length < 4 || !bbox.every(Number.isFinite)) return false;
     const [x, y, bw, bh] = bbox;
-    // El dibujo mapea el vídeo con object-fit: cover (mapearVideoRect); la
-    // comprobación de carril tiene que usar la misma proyección. Con el
-    // estirado anterior, en vertical un coche del carril derecho se evaluaba
-    // como si fuera por el centro y sí avisaba.
-    const [px, py] = mapearVideoPunto(x, y, VW, VH);
-    const [px2, py2] = mapearVideoPunto(x + bw, y + bh, VW, VH);
-    const cx = (px + px2) / 2;
-    const bottom = py2;
+    // Las detecciones llegan en coordenadas del canvas de análisis 160×120,
+    // que es el mismo espacio en el que se calculan carrilSuave y carrilInfo.
+    // Antes se pasaban por mapearVideoPunto como si fueran píxeles del vídeo
+    // original: la caja se desplazaba y un coche del carril contrario podía
+    // caer dentro del corredor. Aquí se comparan directamente.
+    const cx = x + bw / 2;
+    const bottom = y + bh;
     if (bottom < VH * 0.62) return false;
-    if (!carrilSuave || !carrilInfo?.ok || carrilSuave.conf <= 0.22) {
-      // Sin carril fiable, solo el corredor central: un coche del carril de al
-      // lado o aparcado en el arcén no debe generar aviso.
-      return Math.abs(cx - VW / 2) < VW * 0.13;
+    if (!carrilSuave || !carrilInfo?.ok || carrilSuave.conf <= 0.34) {
+      // Sin carril fiable, solo el corredor central. Antes era un 13 % del
+      // ancho y colaba el coche de frente del otro carril; ahora es estrecho.
+      return Math.abs(cx - VW / 2) < VW * 0.075;
     }
     const ROI_Y0 = VH * 0.55;
     const ROI_Y1 = VH * 0.98;
@@ -6366,10 +6505,10 @@
     const u = (cx - VW / 2) / medio;
     const uL = carrilSuave.aL * dn * dn + carrilSuave.bL * dn + carrilSuave.cL;
     const uR = carrilSuave.aR * dn * dn + carrilSuave.bR * dn + carrilSuave.cR;
-    // Margen estrecho: el aviso es para lo que está dentro de mi carril, no
-    // para el coche que va por el carril de al lado.
-    const margen = 0.06;
-    return u >= Math.min(uL, uR) - margen && u <= Math.max(uL, uR) + margen;
+    // Margen mínimo: el aviso es para lo que está dentro de mi carril, no
+    // para el coche que viene de frente ni el que va por el carril de al lado.
+    const margen = 0.015;
+    return u >= Math.min(uL, uR) + margen && u <= Math.max(uL, uR) - margen;
   }
 
   // Un aviso por objeto: el ID se conserva entre fotogramas y el mapa evita
@@ -6377,6 +6516,16 @@
   // recupera con otro ID, la comprobación espacial también lo silencia.
   function avisarObjeto(d, caja, distEst, ahora, w, h) {
     if (!d || !caja || !CLASES_RIESGO.has(d.class)) return;
+    // El aviso depende de la velocidad y de la distancia, no solo de que la
+    // caja esté abajo. Un coche a 25 m a 50 km/h da 1,8 s; una persona a 12 m
+    // da 0,86 s. Si no hay riesgo real, se dibuja pero no se habla.
+    const v = Math.max(0, Number(velocidad) || 0);
+    const ttc = distEst && v > 4 ? distEst / (v / 3.6) : null;
+    const vulnerable = ['person', 'dog', 'bicycle', 'motorcycle', 'scooter', 'skateboard'].includes(d.class);
+    const limite = vulnerable ? 3.5 : 2.5;
+    const distanciaMinima = vulnerable ? 14 : 9;
+    const peligro = distEst > 0 && ((ttc !== null && ttc <= limite) || distEst <= distanciaMinima);
+    if (!peligro) return;
     const id = d.trackId || `${d.class}:${Math.round(caja.x)}:${Math.round(caja.y)}`;
     if (avisosObjetos.has(id)) return;
     const cx = (caja.x + caja.w / 2) / Math.max(1, w);
@@ -6396,9 +6545,10 @@
     ultimaVozCarril = ahora;
     const etiqueta = capitalizar(etiquetaObjeto(d.class));
     const dist = distEst ? Math.max(2, Math.round(distEst)) : 0;
+    const urgente = ttc !== null && ttc < 1.6;
     decir(dist
-      ? `${etiqueta} a ${dist} metros. Reduce la velocidad.`
-      : `${etiqueta} en tu trayectoria. Reduce la velocidad.`);
+      ? `${etiqueta} a ${dist} metros. ${urgente ? 'Frena ya.' : 'Reduce la velocidad y aumenta la distancia.'}`
+      : `${etiqueta} en tu trayectoria. ${urgente ? 'Frena ya.' : 'Reduce la velocidad.'}`);
     if (avisosObjetos.size > 40) {
       for (const [k, v] of avisosObjetos) {
         if (ahora - v.ts > 30000) avisosObjetos.delete(k);
@@ -6412,7 +6562,10 @@
       if (d.class === 'cone' && (d.visto || 0) < 2) continue;
       if (!enTrayectoria(d)) continue;
       const [x, y, bw, bh] = d.bbox;
-      const caja = mapearVideoRect(x, y, bw, bh, w, h);
+      // d.bbox está en coordenadas de análisis (VW×VH), no en píxeles del
+      // vídeo fuente. mapearVisionRect las devuelve al vídeo y luego al canvas
+      // con el mismo object-fit: cover que ve el usuario.
+      const caja = mapearVisionRect(x, y, bw, bh, w, h);
       const rx = caja.x, ry = caja.y, rw = caja.w, rh = caja.h;
       if (rw < 8 || rh < 8) continue;
       const coche = d.class === 'car' || d.class === 'truck' || d.class === 'bus';
@@ -6455,7 +6608,10 @@
       ctx.strokeText(distTexto, rx + 4, distY);
       ctx.fillStyle = distEst < 30 ? '#ff4d6d' : distEst < 60 ? '#fbbf24' : '#fff';
       ctx.fillText(distTexto, rx + 4, distY);
-      if (cerca) avisarObjeto(d, caja, distEst, ahora, w, h);
+      // Se llama siempre: la función decide con la velocidad y la distancia
+      // si el obstáculo es peligroso de verdad. Así no avisa por un coche
+      // lejano ni por uno que va por el carril de al lado.
+      avisarObjeto(d, caja, distEst, ahora, w, h);
     }
   }
 
@@ -6516,9 +6672,14 @@
   // flecha. Se alimenta de carrilSuave (misma fuente que los avisos) y quien
   // la llama se encarga de recortarla al cristal o a la mitad de cámara.
   function dibujarGuiaDireccionEn(ctx, w, h, alto) {
-    // Sin carriles detectados no se inventa la guía: una flecha sobre la
-    // calzada sin datos se lee como una indicación real y puede ser peligrosa.
-    const tieneCarril = !!(carrilSuave && carrilInfo?.ok && carrilSuave.conf > 0.22);
+    // La guía solo existe cuando hay una ruta iniciada. Antes se pintaba en
+    // cuanto el detector veía dos líneas claras, incluso parado o sin destino:
+    // de ahí las líneas que «salían cuando les daba la gana».
+    if (!navegando) return;
+    // Sin carriles estables no se inventa la guía: una flecha sobre la calzada
+    // sin datos se lee como una indicación real y puede ser peligrosa.
+    const reciente = carrilSuave?.ts && Date.now() - carrilSuave.ts < 800;
+    const tieneCarril = !!(carrilSuave && carrilInfo?.ok && carrilSuave.conf > 0.4 && reciente);
     if (!tieneCarril) return;
     const baseY = Math.max(h * 0.16, Math.min(alto - 2, h * 0.92));
     const altoGuia = Math.max(30, Math.min(baseY - h * 0.06, h * 0.24));
@@ -6610,6 +6771,7 @@
     dibujarGuiaDireccionEn(ctxAr, w, h, h);
     dibujarDeteccionesEn(ctxAr, w, h, ahora);
     dibujarSenalCamaraEn(ctxAr, w, h);
+    dibujarPasoPeatonesAr(w, h);
 
     const ruta = rutaActiva();
     const s = ruta?.steps?.[paso] || ruta?.steps?.[0];
@@ -6718,6 +6880,7 @@
     if (!anchoPx || !anchoCanvas) return null;
     const anchoReal = clase === 'truck' || clase === 'bus' ? 2.45
       : clase === 'motorcycle' || clase === 'bicycle' ? 0.8
+      : clase === 'scooter' || clase === 'skateboard' ? 0.7
       : clase === 'person' ? 0.6
       : clase === 'dog' ? 0.5
       : clase === 'cone' ? 0.4 : 1.8;
@@ -6741,8 +6904,10 @@
   // con su caja anterior, se suaviza la posición y se conserva ~0,7 s si un
   // fotograma no lo detecta. Así el recuadro sigue al vehículo sin temblar.
   function estabilizarDetecciones(preds, ahora) {
-    const vw = videoAr?.videoWidth || 640;
-    const vh = videoAr?.videoHeight || 480;
+    // COCO-SSD se ejecuta sobre el canvas de análisis, no sobre el vídeo
+    // original; normalizar contra VW/VH mantiene el tracker en el mismo espacio.
+    const vw = VW;
+    const vh = VH;
     // Las personas suelen salir con algo menos de confianza que un coche;
     // se les da un umbral ligeramente menor sin abrir la puerta a la basura.
     const nuevas = (preds || []).filter(p => p && p.score > (p.class === 'person' ? 0.42 : 0.5) && Array.isArray(p.bbox));

@@ -18,6 +18,9 @@ const read = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', name), '
 
 const ASIN = /^[A-Z0-9]{10}$/;
 const CANONICAL = /^https:\/\/www\.amazon\.es\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?#].*)?$/;
+// Las fichas de gama (marca + tipo) no tienen un ASIN único verificable: su
+// enlace es una búsqueda real de Amazon, igual de válida y afiliable.
+const AMAZON_SEARCH = /^https:\/\/www\.amazon\.es\/s\?(?:[^#]*&)?k=[^&#]+/i;
 
 function tag(url, value) {
   if (!value) return url;
@@ -68,6 +71,7 @@ for (const catalogue of catalogues) {
   let malformed = 0;
   let duplicates = 0;
   let amazon = 0;
+  let search = 0;
 
   for (const item of items) {
     const url = String(catalogue.link(item) || '').trim();
@@ -85,6 +89,11 @@ for (const catalogue of catalogues) {
     }
     if (/amazon\./i.test(url)) {
       amazon++;
+      if (AMAZON_SEARCH.test(url)) {
+        search++;
+        ok++;
+        continue;
+      }
       const match = url.match(CANONICAL);
       if (!match) {
         malformed++;
@@ -107,7 +116,7 @@ for (const catalogue of catalogues) {
     ok++;
   }
 
-  rows.push({ catálogo: catalogue.name, total: items.length, 'con enlace válido': ok, 'sin enlace': missing, 'formato': malformed, duplicados: duplicates, amazon });
+  rows.push({ catálogo: catalogue.name, total: items.length, 'con enlace válido': ok, 'sin enlace': missing, 'formato': malformed, duplicados: duplicates, amazon, 'búsqueda': search });
 }
 
 console.log('\n=== AFILIACIÓN: estado del catálogo\n');

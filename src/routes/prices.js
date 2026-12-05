@@ -34,7 +34,12 @@ router.get('/current', (_req, res) => {
       prices[item.id] = {
         price: item.price || '',
         checkedAt: item.priceCheckedAt || '',
-        source: item.priceSource || ''
+        source: item.priceSource || '',
+        // "unverified" avisa de que el precio mostrado es el último real pero
+        // la última consulta falló: la tienda lo marca en la tarjeta.
+        status: item.priceStatus || '',
+        failedAt: item.priceSyncFailedAt || '',
+        error: item.priceSyncError || ''
       };
     }
     res.json({ updatedAt: new Date().toISOString(), prices });

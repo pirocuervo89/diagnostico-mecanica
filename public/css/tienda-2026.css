@@ -1,0 +1,101 @@
+/* Ficha de tienda 2026: foto más grande, descripción y encaje real visibles
+   antes del precio. Se carga al final para no pelear con los temas. */
+
+.shop-card-media {
+  height: 178px !important;
+  padding: 10px !important;
+  background: #f7f8fa !important;
+}
+
+.shop-card-media img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  padding: 4px !important;
+  background: #f7f8fa !important;
+  border-radius: 8px !important;
+}
+
+.shop-card-media img.rota { display: none !important; }
+
+.shop-card-desc {
+  margin: 0;
+  color: #b9b5d6;
+  font-size: 11.5px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.shop-card-fit {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(34, 211, 238, .2);
+  border-left: 3px solid #22d3ee;
+  background: rgba(34, 211, 238, .055);
+  color: #a5f3fc;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.shop-card-fit b {
+  color: #ecfeff;
+  font-weight: 800;
+}
+
+.shop-card-body {
+  gap: 7px !important;
+}
+
+.shop-card-price {
+  font-size: 19px !important;
+}
+
+.shop-modal-fit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.shop-modal-fit:empty { display: none; }
+
+.shop-modal-fit b {
+  width: 100%;
+  color: #ecfeff;
+  font-size: 11px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.shop-modal-fit span {
+  padding: 5px 8px;
+  border: 1px solid rgba(34, 211, 238, .24);
+  background: rgba(34, 211, 238, .07);
+  color: #cffafe;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.shop-modal-img img {
+  max-height: 360px !important;
+}
+
+@media (max-width: 720px) {
+  .shop-card-media { height: 150px !important; padding: 8px !important; }
+  .shop-card-desc { -webkit-line-clamp: 2; font-size: 11px; }
+  .shop-card-fit { font-size: 10px; padding: 5px 6px; }
+  .shop-card-price { font-size: 17px !important; }
+  .shop-modal-img img { max-height: 250px !important; }
+}
+
+/* Precio verificado + antigüedad real de la consulta en Amazon. */
+.shop-price-box { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.shop-price-when { font-size: 9.5px; line-height: 1.25; color: #9d99bd; white-space: nowrap; }
+.shop-modal-when { font-size: 10.5px; color: #9d99bd; }
+.shop-card.precio-dudoso .shop-card-price,
+.shop-modal-when.precio-dudoso { color: #f5a524; }
+.shop-card.precio-dudoso .shop-price-when::after { content: ' · sin confirmar'; }

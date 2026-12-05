@@ -42,6 +42,7 @@ import { autodocUrlFor, autodocSearch, aliexpressUrlFor, temuUrlFor } from '../l
 import { transcribeAudio, transcribeWithGemini } from '../lib/voice_transcribe.js';
 import { getSearchConsoleData } from '../lib/gsc_api.js';
 import { getGA4Data } from '../lib/ga4_api.js';
+import { tuningShopProducts, scannerShopProducts } from '../lib/shop_catalog.js';
 
 // Búsqueda insensible a mayúsculas y acentos.
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1446,10 +1447,34 @@ router.get('/tuning-products/:id', (req, res) => {
   res.json(tagItem(item));
 });
 
+// El catálogo de la tienda suma tres fuentes reales: recambios generales,
+// tuning verificado y adaptadores OBD compatibles con la web. Antes solo se
+// servía products.json y los otros dos catálogos quedaban fuera de la tienda.
+function shopExtraProducts() {
+  const tuning = readJSON('tuning-products.json');
+  const scanners = readJSON('diagnostic-scanners.json');
+  return [
+    ...tuningShopProducts(tuning),
+    ...scannerShopProducts(scanners)
+  ];
+}
+
 router.get('/products', (req, res) => {
   const { category = '', subcategory = '', q = '', tags = '' } = req.query;
   const data = readJSON('products.json');
-  let list = Array.isArray(data) ? data : (data.productos || []);
+  const base = Array.isArray(data) ? data : (data.productos || []);
+  let list = [...base, ...shopExtraProducts()];
+
+  // Tuning y escáneres pueden repetir un ASIN que ya está en el catálogo base.
+  // Se conserva la ficha base (la que tiene precio e imagen ya verificados) y
+  // se descarta la copia, para que la tienda no muestre el mismo producto dos veces.
+  const seenNames = new Set();
+  list = list.filter(product => {
+    const key = String(product.name || '').trim().toLowerCase();
+    if (!key || seenNames.has(key)) return false;
+    seenNames.add(key);
+    return true;
+  });
 
   if (category && category !== 'Todos') {
     // El filtro llega de enlaces y formularios con alias («Líquidos»,
@@ -1523,6 +1548,7 @@ router.get('/products', (req, res) => {
       // Para la tarjeta basta la tienda; el ASIN completo va en la ficha.
       priceSource: String(p.priceSource || '').split(' · ')[0],
       priceCheckedAt: p.priceCheckedAt || '',
+      priceStatus: p.priceStatus || (/\d/.test(String(p.price || '')) ? 'verified' : 'unverified'),
       // Descripción corta y título de la ficha: alimentan la tarjeta y la
       // extracción de modelos de coche compatible (app.js catalogExtractModels).
       description: String(p.description || '').slice(0, 140),
@@ -1533,9 +1559,14 @@ router.get('/products', (req, res) => {
       compatibility: p.compatibility
         ? {
             type: p.compatibility.type || '',
-            models: Array.isArray(p.compatibility.models) ? p.compatibility.models.slice(0, 20) : []
+            models: Array.isArray(p.compatibility.models) ? p.compatibility.models.slice(0, 20) : [],
+            note: String(p.compatibility.note || '').slice(0, 240)
           }
         : null,
+      // El encaje textual (años, motor, medidas) se pinta bajo la descripción
+      // de la tarjeta; los modelos filtrables van en compatibility.models.
+      fitment: Array.isArray(p.fitment) ? p.fitment.slice(0, 3).map(x => String(x).slice(0, 140)) : [],
+      priceNote: String(p.priceNote || '').slice(0, 180),
       // La etiqueta de afiliado tiene que viajar también en la lista ligera:
       // el botón "Ver oferta" de cada tarjeta compra desde aquí, y sin el tag
       // esa venta se perdía.
@@ -1550,9 +1581,10 @@ router.get('/products', (req, res) => {
 // Ficha completa de un producto para la ventana de detalle de la tienda.
 router.get('/products/:id', (req, res) => {
   const data = readJSON('products.json');
-  const list = Array.isArray(data) ? data : (data.productos || []);
+  const base = Array.isArray(data) ? data : (data.productos || []);
   const id = String(req.params.id || '').trim();
-  const item = list.find(p => String(p.id) === id);
+  const item = base.find(p => String(p.id) === id)
+    || shopExtraProducts().find(p => String(p.id) === id);
   if (!item) return res.status(404).json({ error: 'Producto no encontrado' });
   res.json(tagItem(item));
 });
@@ -2209,6 +2241,93 @@ function sintomasInternosBlock(query, context) {
   ].join('\n');
 }
 
+// Plan determinista de reparación: sale de la base de síntomas/DTC y del
+// catálogo real. No es una probabilidad estadística inventada; es un índice de
+// coincidencia que Maya debe usar para ordenar hipótesis, pieza y escáner.
+function repairPlanBlock(query, context = {}) {
+  const sintomas = sintomasInternos(query, context, 3);
+  const codigos = [...new Set([
+    ...(Array.isArray(context.dtcs) ? context.dtcs : []),
+    context.dtc,
+    ...[...String(query || '').toUpperCase().matchAll(/\b[PCBU]\d{4}\b/g)].map(m => m[0])
+  ].map(c => String(c || '').toUpperCase()).filter(c => /^[PCBU]\d{4}$/.test(c)))];
+  const dtcBase = readJSON('dtc.json');
+  const fichas = codigos.map(code => (Array.isArray(dtcBase) ? dtcBase : [])
+    .find(d => String(d.code || '').toUpperCase() === code))
+    .filter(Boolean);
+
+  if (!sintomas.length && !fichas.length) {
+    return '### Plan probable calculado\nNo hay una coincidencia suficiente en la base para ordenar hipótesis. No inventes una probabilidad: pide el síntoma exacto, el DTC o el motor antes de recomendar una pieza.';
+  }
+
+  const hipotesis = [];
+  for (const s of sintomas) {
+    const causas = (s.causeDetails || []).slice(0, 3).map(c => c.text).filter(Boolean);
+    hipotesis.push({
+      titulo: s.name,
+      area: s.area || s.system || 'general',
+      urgencia: s.urgency || 'media',
+      pruebas: (s.quickChecks || []).slice(0, 3),
+      causas
+    });
+  }
+  for (const d of fichas.slice(0, 2)) {
+    if (hipotesis.some(h => fold(h.titulo) === fold(d.title))) continue;
+    hipotesis.push({
+      titulo: d.title || d.code,
+      area: d.system || 'DTC',
+      urgencia: d.severity || 'media',
+      pruebas: (d.checks || []).slice(0, 3).map(c => c.text || c).filter(Boolean),
+      causas: d.description ? [clip(d.description, 180)] : []
+    });
+  }
+
+  const coche = context.vehicleLabel || [context.brand, context.model, context.year].filter(Boolean).join(' ');
+  const textoBase = fold([query, ...hipotesis.map(h => `${h.titulo} ${h.area}`)].join(' '));
+  const palabras = [...new Set(textoBase.split(/[^a-z0-9]+/).filter(t => t.length >= 4))];
+  const productos = readJSON('products.json');
+  const lista = Array.isArray(productos) ? productos : (productos.productos || []);
+  const recambios = lista.map(p => {
+    const texto = fold(`${p.name} ${p.subcategory} ${p.category} ${(p.tags || []).join(' ')}`);
+    let score = 0;
+    for (const t of palabras) if (texto.includes(t)) score += 1;
+    if (p.imageStatus === 'verified') score += 1;
+    if (p.linkStatus === 'verified') score += 1;
+    return { p, score };
+  }).filter(x => x.score >= 2 && !/herramienta|llave|maletin|destornillador|gato|caballete/i.test(`${x.p.category} ${x.p.subcategory}`))
+    .sort((a, b) => b.score - a.score || String(a.p.name).length - String(b.p.name).length)
+    .slice(0, 3)
+    .map(x => x.p);
+
+  const scanners = (readJSON('diagnostic-scanners.json').items || [])
+    .filter(i => i.forWeb && /adaptador/i.test(i.type || ''))
+    .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity))
+    .slice(0, 2);
+
+  const filas = hipotesis.slice(0, 3).map((h, i) => {
+    const coincide = i === 0 ? 'alta' : i === 1 ? 'media' : 'baja';
+    return `${i + 1}. ${clip(h.titulo, 140)} · ${h.area} · urgencia ${h.urgencia} · coincidencia ${coincide}` +
+      (h.causas.length ? `\n   Causas de la base: ${clip(h.causas.join('; '), 320)}` : '') +
+      (h.pruebas.length ? `\n   Comprobación: ${clip(h.pruebas.join('; '), 260)}` : '');
+  });
+
+  const piezas = recambios.map(p => {
+    const enlace = p.affiliateUrl || p.url || '';
+    return `- ${clip(p.name, 100)} · ${clip(p.subcategory || p.category, 60)} · ${p.price || 'precio a consultar'}${enlace ? ' · ' + enlace : ''}`;
+  });
+  const escaneres = scanners.map(s => `- ${s.name} · ${s.connection} · ${s.protocolSupport?.label || 'ELM327'} · ${s.priceText}${s.url ? ' · ' + s.url : ''}`);
+
+  return [
+    '### Plan probable calculado (base interna + catálogo real)',
+    coche ? `Vehículo: ${clip(coche, 90)}.` : 'Vehículo: no identificado; no atribuyas piezas específicas sin confirmarlo.',
+    'Usa este orden como punto de partida. La «coincidencia» es con la base, no una certeza: si el usuario aporta un dato que contradice una hipótesis, cae esa hipótesis.',
+    ...filas,
+    piezas.length ? `Piezas del catálogo que encajan por nombre/sistema (verifica referencia y VIN antes de comprar):\n${piezas.join('\n')}` : 'Piezas: no hay una referencia suficientemente segura en el catálogo; dilo y pide referencia/VIN.',
+    escaneres.length ? `Escáner OBD compatible con esta web (BLE/USB, sin app propietaria):\n${escaneres.join('\n')}\nPara confirmar el protocolo del coche, conecta el adaptador y pulsa «Probar protocolo»; cubre ATSP0–ATSP9 y no debe forzarse un protocolo sin respuesta.` : 'Escáner: no hay adaptador verificado disponible; no recomiendes uno inventado.',
+    'Termina con una sola pregunta: la que más cambie el diagnóstico (DTC, cuándo ocurre o motor exacto).'
+  ].join('\n');
+}
+
 // Plan de quien pregunta: decide cuánto detalle se le da. Sin sesión se aplica
 // el plan gratuito, que es el que empuja a contratar.
 function planDePeticion(req) {
@@ -2246,7 +2365,7 @@ const MAYA_CATALOGO_PROMPT = [
   'Si el usuario quiere añadir su coche al garaje y no lo tiene guardado, pídele la foto de la ficha técnica y usa camara_docs. Si no tiene cuenta, ofrécele crearla y usa registro.'
 ].join('\n');
 
-function chatAiPrompt({ query, context, forumBlock, webReferences, symptomBlock = '', dtcBlock = '', historyBlock = '', intent = {}, confidence = {}, maxWords = MAX_AI_REPLY_WORDS, pushFull = true }) {
+function chatAiPrompt({ query, context, forumBlock, webReferences, symptomBlock = '', repairBlock = '', dtcBlock = '', historyBlock = '', intent = {}, confidence = {}, maxWords = MAX_AI_REPLY_WORDS, pushFull = true }) {
   const engine = context.engineReliability;
   const knownIssues = Array.isArray(context.knownIssues) ? context.knownIssues : [];
 
@@ -2318,6 +2437,8 @@ function chatAiPrompt({ query, context, forumBlock, webReferences, symptomBlock 
     '- Si falta el vehículo o el motor, no conviertas la respuesta en un formulario: da igualmente las hipótesis y termina con UNA sola pregunta (motor, año o código DTC).',
     '- Si un fragmento de foro respalda una hipótesis, cítalo por su número entre corchetes (por ejemplo [2]) y qué aporta. No cites foros que contradigan la ficha del motor.',
     '- Prioriza comprobaciones baratas y reversibles (inspección visual, niveles, escáner, multímetro, pruebas de vacío) antes de recomendar cambiar piezas.',
+    '- Si el bloque «Plan probable calculado» trae hipótesis, piezas o escáneres, ordénalos con ese criterio y no inventes otros. La coincidencia no es una probabilidad garantizada: dilo con naturalidad. La pieza solo se recomienda si encaja con el sistema y el usuario debe verificar referencia/VIN.',
+    '- Si recomiendas un escáner OBD, di que es compatible con esta web por BLE o USB, que cubre ATSP0–ATSP9 y que debe confirmarse con «Probar protocolo» en el coche. Nunca prometas que un protocolo concreto funcionará sin probarlo.',
     '- Si hay ficha de motor, usa exclusivamente sus datos; no mezcles motores, generaciones ni tipos de distribución.',
     '- Si la ficha dice cadena, no hables de correa; si dice correa, no hables de cadena. Corrige al usuario si confunde el tipo.',
     '- El bloque de sonidos/ruidos solo puede salir de knownIssues o de engineReliability.averias[].sintomas; lo no documentado es "no verificado".',
@@ -2330,6 +2451,8 @@ function chatAiPrompt({ query, context, forumBlock, webReferences, symptomBlock 
     soundsBlock,
     '',
     symptomBlock || '### Síntomas de la base interna que encajan\nSin coincidencias fiables.',
+    '',
+    repairBlock || '### Plan probable calculado\nSin datos suficientes para ordenar piezas.',
     '',
     '### Contexto del vehículo (JSON)',
     clip(JSON.stringify(context), 1800),
@@ -2755,6 +2878,7 @@ router.post('/chat/ai', rateLimit({ windowMs: 60_000, max: 15 }), async (req, re
     forumBlock,
     webReferences,
     symptomBlock: sintomasInternosBlock(query, context),
+    repairBlock: repairPlanBlock(query, context),
     dtcBlock,
     historyBlock,
     intent,
@@ -3151,7 +3275,7 @@ router.get('/obd/scanners', (_req, res) => {
   const items = Array.isArray(data.items)
     ? data.items.slice().sort((a, b) => a.rank - b.rank).map(item => ({ ...item, url: withAffiliateTag(item.url) }))
     : [];
-  const priceOrder = items.slice().sort((a, b) => a.price - b.price).map(item => item.id);
+  const priceOrder = items.slice().sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity)).map(item => item.id);
   res.json({
     version: data.version || null,
     updatedAt: data.updatedAt || null,

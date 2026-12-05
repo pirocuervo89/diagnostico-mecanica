@@ -22,10 +22,12 @@
     { id: 'filtros', label: 'Filtros', ico: '🧽', match: p => /^filtro|^kit de filtros/i.test(s(p.subcategory)) },
     { id: 'aceites', label: 'Aceites y líquidos', ico: '🛢️', match: p => s(p.category) === 'liquidos y quimicos' },
     { id: 'frenos', label: 'Frenos y ABS', ico: '🛑', match: p => /freno|pastilla|disco|abs|pinza/.test(s(p.subcategory)) },
+    { id: 'neumaticos', label: 'Neumáticos y ruedas', ico: '🛞', match: p => s(p.category) === 'neumaticos' || /neumatico|rueda|llanta/.test(s(p.subcategory)) },
     { id: 'suspension', label: 'Suspensión y dirección', ico: '🔧', match: p => /amortiguador|rotula|suspension|direccion|silentblock|brazo|muelle|barra/.test(s(p.subcategory)) },
-    { id: 'iluminacion', label: 'Iluminación', ico: '💡', match: p => /bombilla|kit led|led|luz|matricula|intermitente/.test(s(p.subcategory)) },
+    { id: 'iluminacion', label: 'Iluminación', ico: '💡', match: p => /bombilla|kit led|led|luz|matricula|intermitente|xenon|hid/.test(s(p.subcategory)) },
+    { id: 'interior', label: 'Asientos e interior', ico: '🪑', match: p => /asiento|arnes|alfombrilla|habitaculo|insonor|volante|pomo|pedal|reposabrazos|organizador/.test(s(p.subcategory)) },
     { id: 'carroceria', label: 'Carrocería y estilo', ico: '🚗', match: p => /parrilla|rejilla|faro|piloto|retrovisor|espejo|separador|pomo|volante|paragolpes|aleron|alero|moldura|embellecedor|talonera|carrocer|difusor|toma de aire/.test(s(p.subcategory)) },
-    { id: 'audio', label: 'Car audio y multimedia', ico: '🎵', match: p => /audio|altavoz|subwoofer|woofer|amplificador|radio|pantalla|multimedia|tweeter|coaxial/.test(s(p.subcategory)) },
+    { id: 'audio', label: 'Car audio y multimedia', ico: '🎵', match: p => /audio|altavoz|subwoofer|woofer|amplificador|etapa|dsp|radio|pantalla|multimedia|tweeter|coaxial|cable|rca|conector/.test(s(p.subcategory)) },
     { id: 'motor', label: 'Motor y distribución', ico: '⚙️', match: p => /bujia|distribucion|correa|bomba|turbo|inyector|culata|junta|termostato|radiador|embrague|valvula|sensor de cigue|manguito/.test(s(p.subcategory)) },
     { id: 'electricidad', label: 'Baterías y electricidad', ico: '🔋', match: p => /bateria|alternador|arranque|sensor|fusible|bobina/.test(s(p.subcategory)) },
     { id: 'limpieza', label: 'Limpieza y cuidado', ico: '🧴', match: p => /limpieza|limpia|escobilla|aditivo|sellador/.test(s(p.subcategory)) },
@@ -46,6 +48,19 @@
     return Number.isFinite(n) ? n : 999999;
   };
 
+  // Antigüedad legible del último precio verificado: "hace 5 min", "hace 8 h"…
+  const fechaPrecio = value => {
+    const t = Date.parse(String(value || ''));
+    if (!Number.isFinite(t)) return '';
+    const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (min < 1) return 'ahora mismo';
+    if (min < 60) return `hace ${min} min`;
+    const horas = Math.round(min / 60);
+    if (horas < 36) return `hace ${horas} h`;
+    const d = new Date(t);
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  };
+
   const state = {
     all: [],
     section: 'todo',
@@ -62,13 +77,54 @@
     return 'otros';
   }
 
+  // Los neumáticos viven en /api/tyres (48 fichas verificadas) y no estaban
+  // dentro de la tienda. Se normalizan al mismo formato de tarjeta para que la
+  // sección «Neumáticos y ruedas» sea real y no una promesa vacía.
+  function neumaticoAProducto(t) {
+    const size = t.size || [t.width, t.profile, t.rim].filter(Boolean).join('/');
+    const price = Number(t.price);
+    const carga = [t.load && `carga ${t.load}`, t.speed && `velocidad ${t.speed}`].filter(Boolean).join(' · ');
+    return {
+      id: `tyre:${t.id}`,
+      name: `${t.brand || 'Neumático'} ${t.model || ''} ${size}`.trim(),
+      manufacturer: t.brand || '',
+      category: 'Neumáticos',
+      subcategory: `${t.season || 'Turismo'} · ${size}`,
+      description: `Neumático ${size}${carga ? `, ${carga}` : ''}. Se elige por la medida homologada que figura en la ficha técnica del coche.`,
+      tags: ['neumaticos', t.brand, size, t.season, t.type].filter(Boolean),
+      price: Number.isFinite(price) ? `${price.toFixed(2).replace('.', ',')} €` : 'Consultar precio',
+      image: t.image || '',
+      affiliateUrl: t.url || '',
+      compatibility: {
+        type: 'measure',
+        models: [],
+        note: `Se elige por medida (${size}), no por modelo. Comprueba la medida homologada de tu vehículo antes de comprar.`
+      },
+      fitment: [`Medida ${size}`, carga].filter(Boolean),
+      imageStatus: t.imageStatus || (t.image ? 'verified' : 'pending'),
+      linkStatus: t.linkStatus || (t.url ? 'verified' : 'pending'),
+      seller: t.shop || 'Tienda',
+      priceCheckedAt: t.priceSeen || t.verifiedAt || '',
+      priceSource: t.shop || ''
+    };
+  }
+
   function cargar() {
     if (state.loaded) return Promise.resolve(state.all);
     if (state.loading) return state.loading;
-    state.loading = fetch('/api/products?lite=1')
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error('No se pudo cargar la tienda'))))
-      .then(list => {
-        state.all = (Array.isArray(list) ? list : []).map(p => ({
+    state.loading = Promise.allSettled([
+      fetch('/api/products?lite=1').then(r => (r.ok ? r.json() : Promise.reject(new Error('No se pudo cargar la tienda')))),
+      fetch('/api/tyres').then(r => (r.ok ? r.json() : Promise.reject(new Error('No se pudieron cargar los neumáticos'))))
+    ])
+      .then(([productos, neumaticos]) => {
+        if (productos.status !== 'fulfilled') throw productos.reason;
+        const list = Array.isArray(productos.value) ? productos.value : [];
+        const tyrePayload = neumaticos.status === 'fulfilled' ? neumaticos.value : null;
+        const tyres = Array.isArray(tyrePayload) ? tyrePayload : (tyrePayload?.items || []);
+        state.all = [
+          ...list,
+          ...(Array.isArray(tyres) ? tyres.map(neumaticoAProducto) : [])
+        ].map(p => ({
           ...p,
           sec: seccionDe(p),
           priceNum: precio(p.price)
@@ -185,15 +241,41 @@
     });
   }
 
+  // Encaje que se enseña al cliente: años/motor/medida si el vendedor lo
+  // declara, o una advertencia clara si es universal o no está confirmado.
+  function encajeDe(p) {
+    const fit = Array.isArray(p.fitment) ? p.fitment.filter(Boolean) : [];
+    const models = Array.isArray(p.compatibility?.models) ? p.compatibility.models.filter(Boolean) : [];
+    if (models.length) return models.slice(0, 3).join(' · ');
+    if (fit.length) return fit.slice(0, 2).join(' · ');
+    if (p.compatibility?.type === 'measure') return 'Se elige por medida; comprueba la ficha técnica';
+    if (p.compatibility?.type === 'universal') return 'Universal · comprueba referencia y medidas';
+    return 'Compatibilidad por confirmar con tu VIN';
+  }
+
   function tarjeta(p, i) {
     const imagen = p.image
       ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="${i < 6 ? 'eager' : 'lazy'}" decoding="async" onerror="this.classList.add('rota')">`
-      : '';    const precioTxt = /€/.test(p.price || '') ? p.price : (p.price ? `${p.price} €` : 'Ver precio');
+      : '';
+    const precioRaw = String(p.price || '').trim();
+    const precioTxt = !precioRaw
+      ? 'Ver precio'
+      : /€/.test(precioRaw) ? precioRaw
+        : /\d/.test(precioRaw) ? `${precioRaw} €`
+          : precioRaw;
+    const fecha = p.priceCheckedAt ? fechaPrecio(p.priceCheckedAt) : '';
+    const cuandoTxt = /€/.test(precioTxt)
+      ? (fecha ? `Actualizado ${fecha}` : 'Precio verificado')
+      : 'Precio actual en la tienda';
+    // Solo las fichas con ASIN del catálogo base se pueden refrescar solas.
+    const priceId = !/^(tuning|scan|tyre):/.test(String(p.id)) ? ` data-price-id="${esc(p.id)}"` : '';
     const enlace = p.affiliateUrl || '#';
+    const desc = String(p.description || '').replace(/\s+/g, ' ').trim();
+    const encaje = encajeDe(p);
     // Badge "Más vendido": determinista por id, sin tocar datos.
     const vendido = (String(p.id).charCodeAt(0) + (String(p.id).length * 7)) % 5 === 0;
     return `
-      <article class="shop-card" data-id="${esc(p.id)}" style="--i:${Number.isFinite(i) ? i : 0}">
+      <article class="shop-card" data-id="${esc(p.id)}"${priceId} style="--i:${Number.isFinite(i) ? i : 0}">
         <button class="shop-card-media" type="button" data-ficha="${esc(p.id)}" aria-label="Ver ficha de ${esc(p.name)}">
           ${imagen}
           <span class="shop-card-brand">${esc(p.manufacturer || p.seller || 'Recambio')}</span>
@@ -203,13 +285,18 @@
         <div class="shop-card-body">
           <h3><button class="shop-card-title" type="button" data-ficha="${esc(p.id)}">${esc(p.name)}</button></h3>
           <span class="shop-card-cat">${esc(p.subcategory || p.category || '')}</span>
+          ${desc ? `<p class="shop-card-desc">${esc(desc)}</p>` : ''}
+          <p class="shop-card-fit"><b>Para:</b> ${esc(encaje)}</p>
           <div class="shop-card-trust" aria-label="Ventajas de compra">
             <span>🚚 Envío rápido</span>
             <span>↩️ 30 días</span>
             <span>🔒 Pago seguro</span>
           </div>
           <div class="shop-card-foot">
-            <b class="shop-card-price">${esc(precioTxt)}</b>
+            <div class="shop-price-box">
+              <b class="shop-card-price" data-price-value>${esc(precioTxt)}</b>
+              <small class="shop-price-when">${esc(cuandoTxt)}</small>
+            </div>
             <a class="shop-card-buy" href="${esc(enlace)}" target="_blank" rel="sponsored nofollow noopener noreferrer">Ver oferta <svg class="ic"><use href="#i-arrow"></use></svg></a>
           </div>
         </div>
@@ -267,9 +354,13 @@
           <h3 class="shop-modal-title"></h3>
           <span class="shop-modal-cat"></span>
           <p class="shop-modal-desc"></p>
+          <div class="shop-modal-fit"></div>
           <p class="shop-modal-note"></p>
           <div class="shop-modal-foot">
-            <b class="shop-modal-price"></b>
+            <div class="shop-price-box shop-modal-price-box">
+              <b class="shop-modal-price"></b>
+              <small class="shop-modal-when"></small>
+            </div>
             <a class="shop-card-buy" target="_blank" rel="sponsored nofollow noopener noreferrer">Ver oferta</a>
           </div>
           <div class="shop-modal-shops" hidden>
@@ -297,6 +388,7 @@
     if (!id) return;
     focoPrevio = document.activeElement;
     crearModal();
+    modal.dataset.id = String(id);
     const card = modal.querySelector('.shop-modal-card');
     card.classList.add('cargando');
     modal.hidden = false;
@@ -324,9 +416,37 @@
     modal.querySelector('.shop-modal-title').textContent = p.name || '';
     modal.querySelector('.shop-modal-cat').textContent = [p.category, p.subcategory].filter(Boolean).join(' · ');
     modal.querySelector('.shop-modal-desc').textContent = p.description || '';
+    const fitBox = modal.querySelector('.shop-modal-fit');
+    if (fitBox) {
+      const fit = Array.isArray(p.fitment) ? p.fitment.filter(Boolean) : [];
+      const models = Array.isArray(p.compatibility?.models) ? p.compatibility.models.filter(Boolean) : [];
+      const piezas = [
+        ...(fit.length ? [`<b>Encaje declarado:</b> ${fit.map(esc).join(' · ')}`] : []),
+        ...(models.length ? [`<b>Coches:</b> ${models.slice(0, 8).map(esc).join(' · ')}`] : [])
+      ];
+      const tipo = p.compatibility?.type === 'measure'
+        ? 'Se elige por medida, no por modelo. Comprueba la ficha técnica.'
+        : p.compatibility?.type === 'universal'
+          ? 'Compatible de forma genérica: confirma referencia, medidas y motor antes de comprar.'
+          : '';
+      fitBox.innerHTML = [...piezas, tipo ? `<span>${esc(tipo)}</span>` : ''].filter(Boolean).join('');
+      fitBox.hidden = !fitBox.innerHTML;
+    }
     const nota = p.compatibility?.note || (p.compatibility?.type === 'universal' ? 'Compatible de forma genérica: comprueba referencia, medidas y motor antes de comprar.' : '');
     modal.querySelector('.shop-modal-note').textContent = nota;
-    modal.querySelector('.shop-modal-price').textContent = p.price || '';
+    const precioModal = String(p.price || '').trim();
+    modal.querySelector('.shop-modal-price').textContent = !precioModal
+      ? 'Ver precio'
+      : /€/.test(precioModal) ? precioModal
+        : /\d/.test(precioModal) ? `${precioModal} €`
+          : precioModal;
+    const cuandoModal = modal.querySelector('.shop-modal-when');
+    if (cuandoModal) {
+      cuandoModal.textContent = /€/.test(precioModal)
+        ? (p.priceCheckedAt ? `Actualizado ${fechaPrecio(p.priceCheckedAt)}` : 'Precio verificado')
+        : 'Precio actual en la tienda';
+      cuandoModal.classList.toggle('precio-dudoso', p.priceStatus === 'unverified');
+    }
     const buy = modal.querySelector('.shop-modal-foot a');
     if (p.affiliateUrl) { buy.href = p.affiliateUrl; buy.hidden = false; }
     else { buy.hidden = true; }
@@ -384,6 +504,53 @@
       setTimeout(() => $('shopCount')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
     }
   }
+
+  // El servidor refresca los precios por su cuenta. Aquí solo se recoge el
+  // último precio verificado cada 3 min y se actualizan las tarjetas visibles
+  // (y la ficha abierta) sin recargar la página ni perder el filtro.
+  const PRICE_REFRESH_MS = 180000;
+  let preciosOcupados = false;
+
+  async function refrescarPrecios() {
+    if (document.hidden || preciosOcupados) return;
+    const cards = [...document.querySelectorAll('#shopGrid [data-price-id]')];
+    if (!cards.length) return;
+    preciosOcupados = true;
+    try {
+      const res = await fetch('/api/prices/current', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const map = (await res.json()).prices || {};
+      for (const card of cards) {
+        const info = map[card.dataset.priceId];
+        if (!info || !info.price) continue;
+        const item = state.all.find(x => String(x.id) === card.dataset.priceId);
+        if (item) {
+          item.price = info.price;
+          item.priceNum = precio(info.price);
+          item.priceCheckedAt = info.checkedAt;
+          item.priceSource = info.source;
+          item.priceStatus = info.status || item.priceStatus;
+        }
+        const value = card.querySelector('[data-price-value]');
+        if (value && value.textContent.trim() !== info.price) value.textContent = info.price;
+        const when = card.querySelector('.shop-price-when');
+        if (when) when.textContent = `Actualizado ${fechaPrecio(info.checkedAt)}`;
+        card.classList.toggle('precio-dudoso', info.status === 'unverified');
+        if (modal && !modal.hidden && modal.dataset.id === card.dataset.priceId) {
+          modal.querySelector('.shop-modal-price').textContent = info.price;
+          const mw = modal.querySelector('.shop-modal-when');
+          if (mw) {
+            mw.textContent = `Actualizado ${fechaPrecio(info.checkedAt)}`;
+            mw.classList.toggle('precio-dudoso', info.status === 'unverified');
+          }
+        }
+      }
+    } catch { /* sin conexión: se mantiene el precio ya verificado */ }
+    finally { preciosOcupados = false; }
+  }
+
+  setInterval(refrescarPrecios, PRICE_REFRESH_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescarPrecios(); });
 
   function init() {
     if (!$('view-tienda')) return;

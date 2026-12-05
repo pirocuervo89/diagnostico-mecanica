@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "updatedAt": "2026-10-29",
-  "priceCheckedAt": "27/10/2026 (4 adaptadores) y 29/10/2026 (ELM327 USB)",
-  "notice": "Adaptadores compactos sin pantalla ni programa propio, verificados para usar esta web por Web Bluetooth (BLE) o Web Serial (USB). Ordenados de más barato a más caro. Precios y stock cambian; se muestran los del día de la comprobación.",
+  "updatedAt": "2026-12-05",
+  "priceCheckedAt": "2026-12-05",
+  "notice": "Adaptadores compactos sin pantalla ni programa propio, verificados para usar esta web por Web Bluetooth (BLE) o Web Serial (USB). Dos fichas nuevas muestran «Ver precio» porque el importe cambia y no se inventa.",
   "criteria": [
     "Compatibilidad real con esta web: BLE para Web Bluetooth o USB serie para Web Serial.",
     "Sin pantalla ni app propietaria: el adaptador debe exponer el protocolo ELM327 al navegador.",
@@ -348,6 +348,136 @@
         ],
         "label": "11/11 · incluye J1939",
         "note": "ELM327 con los 10 protocolos OBD-II de turismo y J1939 (ATSPA) por ATSP."
+      }
+    },
+    {
+      "id": "vgate-icar-pro-ble4",
+      "rank": 6,
+      "name": "Vgate iCar Pro BLE 4.0",
+      "brand": "Vgate",
+      "type": "Adaptador OBD-II BLE",
+      "price": null,
+      "priceText": "Ver precio",
+      "image": "/img/tienda/scanners/B06XGB4873.jpg",
+      "imageAlt": "Adaptador Vgate iCar Pro BLE 4.0",
+      "url": "https://www.amazon.es/dp/B06XGB4873",
+      "asin": "B06XGB4873",
+      "availability": "Consultar precio y stock en Amazon",
+      "forWeb": true,
+      "connection": "Bluetooth BLE 4.0 + ELM327",
+      "coverage": "OBD-II/EOBD estándar",
+      "allSystems": false,
+      "bidirectional": false,
+      "serviceFunctions": "No aplica: depende de la web o app",
+      "bestFor": "Adaptador BLE pequeño y económico para leer códigos y datos en vivo desde esta web.",
+      "highlights": [
+        "BLE 4.0 con perfil serie ELM327, válido para Web Bluetooth.",
+        "Formato compacto y bajo consumo.",
+        "Compatible con iOS y Android."
+      ],
+      "limits": [
+        "Solo OBD-II genérico: no accede a ABS, airbag ni carrocería.",
+        "No es un escáner autónomo.",
+        "Comprueba que la unidad recibida anuncia BLE y no Bluetooth clásico."
+      ],
+      "verification": {
+        "listing": "Amazon.es, ficha del vendedor",
+        "checkedAt": "2026-12-05",
+        "note": "ASIN verificado y perfil BLE/ELM327 documentado por el fabricante. El precio no se fija aquí porque cambia; se abre la ficha de Amazon."
+      },
+      "protocolSupport": {
+        "passenger": [
+          "ATSP0",
+          "ATSP1",
+          "ATSP2",
+          "ATSP3",
+          "ATSP4",
+          "ATSP5",
+          "ATSP6",
+          "ATSP7",
+          "ATSP8",
+          "ATSP9"
+        ],
+        "heavy": false,
+        "codes": [
+          "ATSP0",
+          "ATSP1",
+          "ATSP2",
+          "ATSP3",
+          "ATSP4",
+          "ATSP5",
+          "ATSP6",
+          "ATSP7",
+          "ATSP8",
+          "ATSP9"
+        ],
+        "label": "10/10 · OBD-II turismo",
+        "note": "Cubre los 10 protocolos OBD-II de turismo. J1939 no está garantizado en esta unidad."
+      }
+    },
+    {
+      "id": "vgate-vlinker-fd-plus",
+      "rank": 7,
+      "name": "Vgate vLinker FD+ BLE 4.0",
+      "brand": "Vgate",
+      "type": "Adaptador OBD-II BLE",
+      "price": null,
+      "priceText": "Ver precio",
+      "image": "/img/tienda/scanners/B08FSNVZVK.jpg",
+      "imageAlt": "Adaptador Vgate vLinker FD+ BLE 4.0",
+      "url": "https://www.amazon.es/dp/B08FSNVZVK",
+      "asin": "B08FSNVZVK",
+      "availability": "Consultar precio y stock en Amazon",
+      "forWeb": true,
+      "connection": "Bluetooth BLE 4.0 + ELM327",
+      "coverage": "OBD-II/EOBD estándar + MS-CAN",
+      "allSystems": false,
+      "bidirectional": false,
+      "serviceFunctions": "No aplica: depende de la web o software",
+      "bestFor": "BLE rápido y estable para diagnóstico y para usar la web sin app propietaria.",
+      "highlights": [
+        "BLE 4.0 y comandos ELM327/STN.",
+        "Soporta MS-CAN en vehículos Ford y otros.",
+        "Pensado para diagnóstico y datos en vivo."
+      ],
+      "limits": [
+        "Solo diagnóstico: no hace codificaciones avanzadas.",
+        "No accede a ABS/airbag por OBD-II genérico.",
+        "El precio se consulta en Amazon porque cambia."
+      ],
+      "verification": {
+        "listing": "Amazon.es, ficha del vendedor",
+        "checkedAt": "2026-12-05",
+        "note": "ASIN verificado y compatibilidad BLE/ELM327 documentada. La unidad debe estar en modo BLE; algunas versiones salen en MFi."
+      },
+      "protocolSupport": {
+        "passenger": [
+          "ATSP0",
+          "ATSP1",
+          "ATSP2",
+          "ATSP3",
+          "ATSP4",
+          "ATSP5",
+          "ATSP6",
+          "ATSP7",
+          "ATSP8",
+          "ATSP9"
+        ],
+        "heavy": false,
+        "codes": [
+          "ATSP0",
+          "ATSP1",
+          "ATSP2",
+          "ATSP3",
+          "ATSP4",
+          "ATSP5",
+          "ATSP6",
+          "ATSP7",
+          "ATSP8",
+          "ATSP9"
+        ],
+        "label": "10/10 · OBD-II turismo",
+        "note": "Cubre los 10 protocolos OBD-II de turismo; MS-CAN es una red adicional de Ford, no un protocolo OBD-II más."
       }
     }
   ],

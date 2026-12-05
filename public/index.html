@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="/css/centinela.css?v=20261130a1">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261122c">
   <link rel="stylesheet" href="/css/movil-ligero.css?v=20261121a">
+  <link rel="stylesheet" href="/css/tienda-2026.css?v=20261205a2">
   <meta property="og:type" content="website">  <meta property="og:site_name" content="Diagnóstico y Mecánica">
   <meta property="og:title" content="Diagnóstico y Mecánica · Plataforma Automotriz">
   <meta property="og:description" content="Síntomas, códigos DTC, lectura OBD-II, catálogo de taller, asistente IA e informes técnicos para tu coche.">
@@ -910,6 +911,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <button id="obdConnect" class="btn primary" type="button"><svg class="ic"><use href="#i-zap"></use></svg> Conectar</button>
         <button id="obdDisconnect" class="btn ghost" type="button" disabled>Desconectar</button>
         <button id="obdRead" class="btn ghost" type="button" disabled><svg class="ic"><use href="#i-cpu"></use></svg> Leer DTC</button>
+        <button id="obdTestProtocol" class="btn ghost" type="button" title="Envía el protocolo elegido y comprueba si la ECU responde a 0100">Probar protocolo</button>
         <button id="obdLive" class="btn ghost" type="button" disabled><svg class="ic"><use href="#i-pulse"></use></svg> Datos en vivo</button>
         <button id="obdVin" class="btn ghost" type="button" disabled><svg class="ic"><use href="#i-search"></use></svg> Leer VIN</button>
         <button id="obdClear" class="btn ghost danger" type="button" disabled><svg class="ic"><use href="#i-close"></use></svg> Borrar códigos</button>
@@ -957,6 +959,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <span class="pdx-chip" data-proto="ATSP1">J1850 PWM</span>
               <span class="pdx-chip" data-proto="ATSP2">J1850 VPW</span>
               <span class="pdx-chip" data-proto="ATSPA">J1939</span>
+              <span class="pdx-chip" data-proto="ATSPB ATSPC">CAN usuario</span>
             </div>
 
             <ol class="pdx-steps" aria-label="Pasos del protocolo de diagnóstico">
@@ -2842,7 +2845,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
   dymGaConfig();
   window.addEventListener('dym:consent', dymGaConfig);
 </script>
-<script src="/js/obd.js?v=20261105c"></script>
+<script src="/js/obd.js?v=20261205b1"></script>
 <script src="/js/tutorials.js?v=20261127a2"></script>
 
 <script src="/js/voz.js?v=20261127a1"></script>
@@ -2850,7 +2853,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/micro-permiso.js?v=20261120b"></script>
 
 <script src="/js/visual-glow.js?v=20261116c"></script>
-<script src="/js/tienda.js?v=20261121c"></script>
+<script src="/js/tienda.js?v=20261205b1"></script>
 <script src="/js/planes.js?v=20261113a"></script>
 <script src="/js/app.js?v=20261205a2"></script>
 <script src="/js/centinela.js?v=20261130a1"></script>

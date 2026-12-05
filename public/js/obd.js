@@ -17,7 +17,9 @@ const ELM_PROTOCOL_NAMES = {
   ATSP7: 'ISO 15765-4 (CAN 29/500)',
   ATSP8: 'ISO 15765-4 (CAN 11/250)',
   ATSP9: 'ISO 15765-4 (CAN 29/250)',
-  ATSPA: 'SAE J1939 (CAN)'
+  ATSPA: 'SAE J1939 (CAN)',
+  ATSPB: 'User1 CAN (11 bits, 125 kbit/s)',
+  ATSPC: 'User2 CAN (11 bits, 50 kbit/s)'
 };
 
 class OBDParser {
@@ -838,6 +840,43 @@ class ELM327Manager {
     // 7. Describir protocolo activo
     const rdp = await this.send('ATDP', 2000);
     this.protocolName = OBDParser.clean(rdp) || ELM_PROTOCOL_NAMES[this.protocolCode] || 'Protocolo OBD-II Estándar';
+  }
+
+  // Prueba real de un protocolo: lo selecciona en el adaptador y pregunta por
+  // los PIDs soportados (0100). Si la ECU responde 41 00, el enlace funciona;
+  // si no, se vuelve al protocolo anterior para no dejar el coche sin lectura.
+  async testProtocol(protocol = this.protocolCode) {
+    if (this.status !== 'connected' && this.status !== 'reading') {
+      throw new Error('Conecta primero el adaptador.');
+    }
+    const code = ELM_PROTOCOL_NAMES[protocol] ? protocol : 'ATSP0';
+    const before = this.protocolCode;
+    this.setStatus('reading', `Probando ${code} contra la ECU...`);
+    try {
+      const set = await this.send(code, 3000);
+      if (OBDParser.isError(set)) {
+        return { ok: false, code, error: 'El adaptador no acepta ese protocolo.', response: OBDParser.clean(set) };
+      }
+      const raw = await this.send('0100', 4500);
+      const bytes = OBDParser.hexToBytes(raw);
+      const ok = !OBDParser.isError(raw) && bytes.includes(0x41) && bytes.includes(0x00);
+      if (ok) {
+        this.protocolCode = code;
+        this.protocolName = ELM_PROTOCOL_NAMES[code] || code;
+        const desc = await this.send('ATDP', 2000);
+        const descName = OBDParser.clean(desc);
+        if (descName) this.protocolName = descName;
+        this.setStatus('connected', `Protocolo ${code} verificado: la ECU responde.`);
+        return { ok: true, code, response: OBDParser.clean(raw), protocolName: this.protocolName };
+      }
+      this.protocolCode = before;
+      await this.send(before, 3000);
+      this.setStatus('connected', `El protocolo ${code} no obtuvo respuesta de la ECU.`);
+      return { ok: false, code, error: 'La ECU no respondió a 0100 con ese protocolo.', response: OBDParser.clean(raw), protocolName: this.protocolName };
+    } catch (error) {
+      this.setStatus('connected', `Prueba de protocolo interrumpida: ${error.message}`);
+      return { ok: false, code, error: error.message };
+    }
   }
 
   // Lectura de códigos DTC (Modo 03 Almacenados y Modo 07 Pendientes)

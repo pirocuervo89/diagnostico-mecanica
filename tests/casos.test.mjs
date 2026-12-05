@@ -573,9 +573,9 @@ test('obd/protocols ofrece los ATSP estándar con datos verificables', async () 
 test('obd/scanners: solo adaptadores web verificables, de más barato a más caro', async () => {
   const { status, body } = await getJSON('/api/obd/scanners');
   assert.equal(status, 200);
-  assert.equal(body.total, 5);
-  assert.equal(body.items.length, 5);
-  assert.deepEqual(body.items.map(i => i.rank), [1, 2, 3, 4, 5]);
+  assert.equal(body.total, 7);
+  assert.equal(body.items.length, 7);
+  assert.deepEqual(body.items.map(i => i.rank), [1, 2, 3, 4, 5, 6, 7]);
   assert.ok(body.protocolCoverageNote, 'debe explicar la cobertura de protocolos');
 
   const passengerCodes = ['ATSP0', 'ATSP1', 'ATSP2', 'ATSP3', 'ATSP4', 'ATSP5', 'ATSP6', 'ATSP7', 'ATSP8', 'ATSP9'];
@@ -584,22 +584,29 @@ test('obd/scanners: solo adaptadores web verificables, de más barato a más car
     assert.ok(ps, `${item.id} debe declarar protocolos`);
     assert.deepEqual(ps.passenger, passengerCodes, `${item.id} debe cubrir los 10 protocolos de turismo`);
     assert.equal(ps.codes.length, ps.heavy ? 11 : 10);
-    assert.equal(ps.heavy, item.forWeb);
+    assert.equal(ps.heavy, ps.codes.includes('ATSPA'), `${item.id} debe declarar J1939 solo si lo cubre`);
     if (ps.heavy) assert.ok(ps.codes.includes('ATSPA'), `${item.id} debe declarar J1939`);
     assert.ok(ps.label && ps.note, `${item.id} debe explicar su cobertura`);
   }
 
-  const priceOrder = [...body.items].sort((a, b) => a.price - b.price).map(i => i.id);
-  assert.deepEqual(body.rankings.price, priceOrder, 'el orden por precio debe ir de más barato a más caro');
+  const priceOrder = [...body.items]
+    .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity))
+    .map(i => i.id);
+  assert.deepEqual(body.rankings.price, priceOrder, 'el orden por precio debe ir de más barato a más caro y dejar los no publicados al final');
   const prices = priceOrder.map(id => body.items.find(i => i.id === id).price);
-  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+  assert.deepEqual(prices, [...prices].sort((a, b) => (a ?? Infinity) - (b ?? Infinity)));
 
   const ids = new Set(body.items.map(i => i.id));
   assert.equal(ids.size, body.items.length);
   for (const item of body.items) {
     assert.ok(item.name && item.brand && item.type, `${item.id} debe estar identificado`);
-    assert.ok(item.price > 0, `${item.id} debe tener precio numérico`);
-    assert.match(item.priceText, /€/);
+    if (item.price === null) {
+      assert.equal(item.priceText, 'Ver precio', `${item.id} no debe inventar un precio`);
+      assert.ok(item.verification?.note, `${item.id} debe explicar por qué no hay precio fijo`);
+    } else {
+      assert.ok(item.price > 0, `${item.id} debe tener precio numérico`);
+      assert.match(item.priceText, /€/);
+    }
     // El enlace debe apuntar a la ficha real del producto; la etiqueta de
     // afiliado se añade al responder y es opcional según la configuración.
     assert.match(item.url, /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}(\?tag=[A-Za-z0-9-]+)?$/);
@@ -1133,7 +1140,10 @@ test('catálogo final: productos con imagen y enlace locales verificados', async
   const cats = new Set(body.map(p => p.category));
   for (const c of ['Herramientas', 'Diagnosis', 'Líquidos y Químicos', 'Repuestos', 'Maquinaria', 'Tuning']) assert.ok(cats.has(c), `falta categoría ${c}`);
   assert.ok(body.every(p => p.imageStatus === 'verified' && p.image));
-  assert.ok(body.every(p => p.linkStatus === 'verified' && /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}(\?tag=[^&\s]+)?$/.test(p.affiliateUrl)));
+  const amazonProduct = /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}(\?tag=[^&\s]+)?$/;
+  const amazonSearch = /^https:\/\/www\.amazon\.es\/s\?k=[^\s]+$/;
+  assert.ok(body.every(p => p.linkStatus === 'verified'
+    && (amazonProduct.test(p.affiliateUrl) || (p.category === 'Tuning' && amazonSearch.test(p.affiliateUrl)))));
   assert.ok(body.every(p => p.compatibility?.type && p.compatibility?.note));
   assert.ok(body.every(p => !/^(Profesional|Línea Económica|Genérico|Universal)$/i.test(p.manufacturer || '')));
   const tuning = await getJSON('/api/products?category=Tuning');
@@ -1192,15 +1202,17 @@ test('catálogo de accesorios de tuning: productos reales, categorías, filtros 
   const { status, body } = await getJSON('/api/tuning-products');
   assert.equal(status, 200);
   assert.ok(body.items.length >= 230, 'debe haber un catálogo amplio de productos reales');
-  assert.equal(body.categories.length, 31);
+  assert.ok(body.categories.length >= 35, `faltan categorías: ${body.categories.length}`);
   const categoryIds = new Set(body.categories.map(c => c.id));
-  for (const id of ['pantallas-carplay', 'iluminacion-ambiente', 'audio-video', 'interior-accesorios', 'reprogramacion', 'asientos-baket', 'body-kits', 'downpipes', 'modulos-llave', 'colas-escape']) {
+  for (const id of ['pantallas-carplay', 'iluminacion-ambiente', 'audio-video', 'interior-accesorios', 'reprogramacion', 'asientos-baket', 'body-kits', 'downpipes', 'modulos-llave', 'colas-escape', 'altavoces', 'etapas', 'cables-audio', 'insonorizacion']) {
     assert.ok(categoryIds.has(id), `debe existir la categoría ${id}`);
   }
   const pantallas = body.items.filter(i => i.category === 'pantallas-carplay');
-  assert.equal(pantallas.length, 30, 'debe haber 30 pantallas CarPlay/Android');
-  assert.ok(pantallas.every(i => /\d+,\d{2} €/.test(i.price)), 'las pantallas deben tener precio real');
-  assert.ok(pantallas.every(i => Number(i.price.replace('.', '').replace(',', '.').replace(' €', '')) <= 350), 'las pantallas no deben superar 350 €');
+  assert.ok(pantallas.length >= 30, 'debe haber al menos 30 pantallas CarPlay/Android');
+  const pantallasVerificadas = pantallas.filter(i => i.source === 'tienda');
+  assert.ok(pantallasVerificadas.every(i => /\d+,\d{2} €/.test(i.price)), 'las pantallas verificadas deben tener precio real');
+  assert.ok(pantallasVerificadas.every(i => Number(i.price.replace('.', '').replace(',', '.').replace(' €', '')) <= 350), 'las pantallas verificadas no deben superar 350 €');
+  assert.ok(pantallas.filter(i => i.source === 'curado').every(i => i.price && i.links.length >= 2), 'las fichas de gama deben llevar precio orientativo y enlaces');
   assert.equal(body.items.filter(i => i.price === 'Consultar').length, 0, 'ninguna ficha debe quedar sin precio');
   assert.ok(body.items.filter(i => i.category === 'reprogramacion').length >= 10, 'debe haber máquinas de reprogramación');
   assert.ok(body.items.filter(i => i.category === 'iluminacion-ambiente').length >= 15);

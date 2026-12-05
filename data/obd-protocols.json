@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-10-27",
+  "updatedAt": "2026-12-05",
   "notice": "Protocolos que puede seleccionar un adaptador ELM327 compatible. El código ATSP se envía tal cual al adaptador; el vehículo solo responde a los que soporta su centralita. La detección automática es la opción recomendada salvo que se conozca el protocolo exacto.",
   "recommended": "ATSP0",
   "protocols": [
@@ -135,6 +135,30 @@
       "era": "Camiones, autobuses y maquinaria; no es OBD-II de turismo",
       "state": "especial",
       "note": "Protocolo de vehículo pesado. Un turismo no responde a J1939 aunque comparta conector."
+    },
+    {
+      "id": "user1-can-125",
+      "code": "ATSPB",
+      "order": 11,
+      "label": "User1 CAN (11 bits, 125 kbit/s)",
+      "family": "CAN de usuario",
+      "bus": "CAN · 125 kbit/s",
+      "pins": "6 y 14",
+      "era": "Buses CAN de usuario o centralitas con velocidad no estándar",
+      "state": "especial",
+      "note": "Protocolo CAN de usuario 1 del ELM327. Solo responde si la centralita usa exactamente esta velocidad; no lo fuerces en un coche OBD-II estándar."
+    },
+    {
+      "id": "user2-can-50",
+      "code": "ATSPC",
+      "order": 12,
+      "label": "User2 CAN (11 bits, 50 kbit/s)",
+      "family": "CAN de usuario",
+      "bus": "CAN · 50 kbit/s",
+      "pins": "6 y 14",
+      "era": "Buses CAN lentos de usuario o equipos auxiliares",
+      "state": "especial",
+      "note": "Protocolo CAN de usuario 2 del ELM327. Es una velocidad poco habitual en turismos; úsalo solo con documentación del vehículo."
     }
   ]
 }

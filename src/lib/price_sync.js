@@ -9,9 +9,14 @@
  *
  * Variables de entorno:
  *   PRICE_SYNC=0                 desactiva el refresco automático
- *   PRICE_SYNC_INTERVAL_MIN=20   minutos entre pasadas
- *   PRICE_SYNC_BATCH=30          fichas por pasada
- *   PRICE_SYNC_MAX_AGE_HOURS=24  antigüedad a partir de la cual se refresca
+ *   PRICE_SYNC_INTERVAL_MIN=15   minutos entre pasadas
+ *   PRICE_SYNC_BATCH=100         fichas por pasada
+ *   PRICE_SYNC_MAX_AGE_HOURS=12  antigüedad a partir de la cual se refresca
+ *
+ * Con 100 fichas cada 15 min el catálogo completo (3.152 ASIN) se revisa en
+ * unas 8 h, por debajo de la caducidad de 12 h: ningún precio visible queda
+ * viejo. En NODE_ENV=test el refresco se desactiva para que las pruebas no
+ * golpeen Amazon ni reescriban el catálogo.
  *   PRICE_SYNC_ADMIN_TOKEN=...   exige cabecera x-admin-token en el refresco manual
  */
 import fs from 'node:fs';
@@ -27,15 +32,19 @@ const LOCK_PATH = path.join(DATA_DIR, '.price-sync.lock');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const LOCK_STALE_MS = 30 * 60 * 1000;
+// Tras un fallo (sin stock, bloqueo, red) no se reintenta la misma ficha en
+// cada pasada: se espera este margen y se conserva la última fecha verificada.
+const RETRY_FAILED_MS = 6 * 60 * 60 * 1000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export function priceSyncConfig() {
-  const enabled = !['0', 'false', 'off', 'no'].includes(String(process.env.PRICE_SYNC ?? '1').toLowerCase());
+  const isTest = String(process.env.NODE_ENV || '').toLowerCase() === 'test';
+  const enabled = !isTest && !['0', 'false', 'off', 'no'].includes(String(process.env.PRICE_SYNC ?? '1').toLowerCase());
   return {
     enabled,
-    intervalMs: Math.max(5, Number(process.env.PRICE_SYNC_INTERVAL_MIN || 20)) * 60 * 1000,
-    batch: Math.max(1, Math.min(200, Number(process.env.PRICE_SYNC_BATCH || 30))),
-    maxAgeMs: Math.max(1, Number(process.env.PRICE_SYNC_MAX_AGE_HOURS || 24)) * 60 * 60 * 1000,
+    intervalMs: Math.max(5, Number(process.env.PRICE_SYNC_INTERVAL_MIN || 15)) * 60 * 1000,
+    batch: Math.max(1, Math.min(200, Number(process.env.PRICE_SYNC_BATCH || 100))),
+    maxAgeMs: Math.max(1, Number(process.env.PRICE_SYNC_MAX_AGE_HOURS || 12)) * 60 * 60 * 1000,
     adminToken: String(process.env.PRICE_SYNC_ADMIN_TOKEN || '').trim()
   };
 }
@@ -51,6 +60,9 @@ export const hasNumericPrice = value => /\d/.test(String(value || ''));
 /** Una ficha se refresca si tiene ASIN y su precio falta o ha caducado. */
 export function priceIsStale(item, maxAgeMs, now = Date.now()) {
   if (!item || !item.asin) return false;
+  // Tras un fallo se respeta la espera antes de volver a consultar la ficha.
+  const retryAt = Date.parse(item.priceRetryAfter || '');
+  if (Number.isFinite(retryAt) && now < retryAt) return false;
   if (!hasNumericPrice(item.price)) return true;
   const checked = Date.parse(item.priceCheckedAt || '');
   if (!Number.isFinite(checked)) return true;
@@ -63,6 +75,24 @@ export function applyPrice(item, price, source, checkedAt) {
   item.price = price;
   item.priceCheckedAt = checkedAt;
   item.priceSource = source;
+  item.priceStatus = 'verified';
+  item.priceSyncError = null;
+  item.priceSyncFailedAt = null;
+  item.priceRetryAfter = null;
+  return true;
+}
+
+/**
+ * Registra un fallo de consulta sin tocar el precio ni la fecha verificada:
+ * así la web puede seguir mostrando el último importe real con su antigüedad
+ * y no aparenta estar recién comprobado.
+ */
+export function markPriceFailure(item, error, now = Date.now()) {
+  if (!item) return false;
+  item.priceStatus = 'unverified';
+  item.priceSyncError = String(error || 'sin precio en la ficha').slice(0, 160);
+  item.priceSyncFailedAt = new Date(now).toISOString();
+  item.priceRetryAfter = new Date(now + RETRY_FAILED_MS).toISOString();
   return true;
 }
 
@@ -121,10 +151,25 @@ async function writeState(patch) {
   await fsp.writeFile(STATE_PATH, JSON.stringify(next, null, 2) + '\n');
 }
 
+function pidIsAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    // EPERM: el proceso existe aunque no sea nuestro usuario.
+    return err.code === 'EPERM';
+  }
+}
+
 async function acquireLock() {
   try {
-    const stat = await fsp.stat(LOCK_PATH);
-    if (Date.now() - stat.mtimeMs < LOCK_STALE_MS) return false;
+    const raw = await fsp.readFile(LOCK_PATH, 'utf8').catch(() => '');
+    const pid = Number(String(raw).match(/^\s*(\d+)/)?.[1] || 0);
+    const stat = await fsp.stat(LOCK_PATH).catch(() => null);
+    const fresh = stat && Date.now() - stat.mtimeMs < LOCK_STALE_MS;
+    // Un lock reciente de un proceso que ya no existe (reinicio, cuelgue) se
+    // libera al instante en vez de bloquear el refresco hasta 30 minutos.
+    if (fresh && pid && pid !== process.pid && pidIsAlive(pid)) return false;
     await fsp.rm(LOCK_PATH, { force: true });
   } catch { /* no existe: libre */ }
   await fsp.writeFile(LOCK_PATH, `${process.pid} ${new Date().toISOString()}\n`);
@@ -174,16 +219,15 @@ export async function runPriceSync({ limit, maxAgeMs, fetchImpl, dry = false, lo
       try {
         const { price, error } = await fetchAmazonPrice(item.asin, { fetchImpl });
         if (price) {
-          applyPrice(item, price, `Amazon.es · ${item.asin}`, today);
+          applyPrice(item, price, `Amazon.es · ${item.asin}`, new Date().toISOString());
           updated += 1;
         } else {
-          // Se marca la comprobación para no reintentar la misma ficha en cada pasada.
-          item.priceCheckedAt = today;
+          markPriceFailure(item, error);
           failures.push({ id: item.id, error });
         }
         log(`[${index + 1}/${candidates.length}] ${price || error} · ${String(item.name).slice(0, 50)}`);
       } catch (err) {
-        item.priceCheckedAt = today;
+        markPriceFailure(item, err.message);
         failures.push({ id: item.id, error: err.message });
         log(`[${index + 1}/${candidates.length}] error de red · ${String(item.name).slice(0, 50)}`);
       }
@@ -202,10 +246,11 @@ export async function runPriceSync({ limit, maxAgeMs, fetchImpl, dry = false, lo
       checked: candidates.length,
       updated,
       remaining,
+      failed: failures.length,
       failures: failures.slice(0, 20),
       error: null
     });
-    return { checked: candidates.length, updated, remaining, failures: failures.length };
+    return { checked: candidates.length, updated, remaining, failed: failures.length };
   } catch (err) {
     await writeState({ error: err.message, lastRun: new Date().toISOString() });
     throw err;
@@ -222,13 +267,20 @@ export function priceSyncStatus() {
   let withAsin = 0;
   let stale = 0;
   let priced = 0;
+  let unverified = 0;
+  let oldestCheckedAt = '';
   try {
     const { list } = readCatalog();
     total = list.length;
     for (const item of list) {
       if (hasNumericPrice(item.price)) priced += 1;
       if (item.asin) withAsin += 1;
+      if (item.priceStatus === 'unverified') unverified += 1;
       if (priceIsStale(item, cfg.maxAgeMs)) stale += 1;
+      const checked = Date.parse(item.priceCheckedAt || '');
+      if (Number.isFinite(checked) && (!oldestCheckedAt || checked < Date.parse(oldestCheckedAt))) {
+        oldestCheckedAt = item.priceCheckedAt;
+      }
     }
   } catch { /* catálogo ilegible */ }
   return {
@@ -240,6 +292,10 @@ export function priceSyncStatus() {
     withAsin,
     priced,
     stale,
+    unverified,
+    oldestCheckedAt: oldestCheckedAt || null,
+    // Horas que tarda una vuelta completa al catálogo con la cadencia actual.
+    cycleHours: Math.round((total / Math.max(1, cfg.batch)) * (cfg.intervalMs / 3600000) * 10) / 10,
     ...readState()
   };
 }

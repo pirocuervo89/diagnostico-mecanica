@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePrice, priceIsStale, applyPrice, hasNumericPrice } from '../src/lib/price_sync.js';
+import { parsePrice, priceIsStale, applyPrice, hasNumericPrice, markPriceFailure } from '../src/lib/price_sync.js';
 
 test('parsePrice normaliza importes españoles y descarta lo que no es una cifra', () => {
   assert.equal(parsePrice('156,28 €'), '156,28 €');
@@ -41,4 +41,24 @@ test('applyPrice guarda el precio observado y no inventa cifras', () => {
   const untouched = { id: 'y', price: 'Consultar' };
   assert.equal(applyPrice(untouched, null, 'Amazon.es', '2026-11-08'), false);
   assert.equal(untouched.price, 'Consultar');
+});
+
+test('un fallo conserva la fecha real y pospone el reintento', () => {
+  const now = Date.parse('2026-12-05T10:00:00Z');
+  const day = 24 * 60 * 60 * 1000;
+  const item = { id: 'x', asin: 'B00TEST123', price: '10,00 €', priceCheckedAt: '2026-11-01T00:00:00Z' };
+
+  assert.equal(markPriceFailure(item, 'HTTP 503', now), true);
+  assert.equal(item.price, '10,00 €', 'el importe real no se borra');
+  assert.equal(item.priceCheckedAt, '2026-11-01T00:00:00Z', 'la fecha no se falsea como recién comprobada');
+  assert.equal(item.priceStatus, 'unverified');
+  assert.equal(item.priceSyncError, 'HTTP 503');
+  assert.equal(priceIsStale(item, day, now), false, 'no se reintenta durante la espera');
+  assert.equal(priceIsStale(item, day, now + 7 * 60 * 60 * 1000), true, 'pasada la espera vuelve a la cola');
+
+  applyPrice(item, '9,99 €', 'Amazon.es · B00TEST123', '2026-12-05T10:00:00Z');
+  assert.equal(item.priceStatus, 'verified');
+  assert.equal(item.priceRetryAfter, null);
+  assert.equal(item.priceSyncError, null);
+  assert.equal(priceIsStale(item, day, now), false);
 });
