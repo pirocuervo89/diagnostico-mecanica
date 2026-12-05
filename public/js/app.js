@@ -2832,7 +2832,9 @@ async function manejarComandoVoz(texto) {
     window.Ruta?.resumen?.(); return true;
   }
   if ((m = n.match(/^llevame a (.+)$/)) || (m = n.match(/^llévame a (.+)$/))) {
-    showView('ruta'); setTimeout(() => window.Ruta?.irA?.(m[1].trim()), 400); addBubble(`Buscando ${m[1].trim()}.`, 'assistant'); return true;
+    const destino = m[1].trim();
+    showView('ruta'); setTimeout(() => { window.Ruta?.irA?.(destino); window.Ruta?.vozMaya?.(destino); }, 400);
+    addBubble(`Arrancamos hacia ${destino}.`, 'assistant'); return true;
   }
   if ((m = n.match(/^(busca|buscar) (.+)$/))) {
     const term = m[2].trim();

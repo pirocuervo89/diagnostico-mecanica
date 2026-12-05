@@ -8095,6 +8095,8 @@
         if (!primero) { avisar(`No encuentro «${q}». Prueba con la calle y la ciudad.`, 'aviso', 8000); return; }
         fijarDestino(primero.lat, primero.lon, primero.name || q);
         decir(`Vamos a ${primero.name || q}`);
+        // Auto-start navigation after setting destination
+        setTimeout(() => { if (!navegando) alternarNavegacion(); }, 1200);
       } catch (_e) {
         avisar('No se pudo buscar ese destino. Revisa la conexión.', 'aviso', 6000);
       }
