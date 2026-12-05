@@ -50,6 +50,11 @@ db.exec(`
     count INTEGER NOT NULL DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -348,6 +353,27 @@ export function envAdminConfigured() {
   return Boolean(envAdminCredentials());
 }
 
+// Cuenta de arranque de la app desplegada cuando no hay ADMIN_* definidas.
+const DEPLOYED_ADMIN = { username: 'admin', password: '200' };
+
+function deployedApp() {
+  return process.env.NODE_ENV === 'production' || process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
+}
+
+// Marca persistente: cuando el dueño cambia sus credenciales desde el panel,
+// el arranque deja de imponer admin/200 o ADMIN_* y se respetan las suyas.
+function adminCredentialsAreCustom() {
+  try {
+    return db.prepare("SELECT value FROM app_settings WHERE key = 'admin_credentials_custom'").get()?.value === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markAdminCredentialsCustom() {
+  db.prepare("INSERT INTO app_settings (key, value) VALUES ('admin_credentials_custom', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
+}
+
 // Crea (o promociona) la cuenta configurada por entorno. Solo se usa en el
 // arranque cuando no hay administradores o con ADMIN_FORCE_RESET=1.
 function ensureAdminAccount({ username, password }) {
@@ -373,14 +399,20 @@ function ensureAdminAccount({ username, password }) {
 }
 
 export function ensureEnvAdmin() {
-  const credentials = envAdminCredentials();
-  if (!credentials) return null;
-  const admins = Number(db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get().n);
+  const list = [];
+  if (deployedApp()) list.push(DEPLOYED_ADMIN);
+  const explicit = envAdminCredentials();
+  if (explicit) list.push(explicit);
+  if (!list.length) return null;
   const force = process.env.ADMIN_FORCE_RESET === '1';
-  // Solo se aplica en una instalación sin admin (o si el dueño fuerza el
-  // reinicio). Así, lo que se cambia desde el panel se conserva al reiniciar.
-  if (admins > 0 && !force) return null;
-  return ensureAdminAccount(credentials);
+  // Mientras no se cambien desde el panel, la cuenta de arranque se asegura
+  // en cada arranque. En cuanto el dueño cambia usuario o contraseña, la
+  // marca hace que sus credenciales manden y sobrevivan a reinicios.
+  if (adminCredentialsAreCustom() && !force) return null;
+  let last = null;
+  for (const credentials of list) last = ensureAdminAccount(credentials);
+  if (force) markAdminCredentialsCustom();
+  return last;
 }
 
 // Último recurso para una instalación vacía: en producción se crea una cuenta
@@ -522,6 +554,9 @@ export function changeCredentials({ userId, currentPassword, username, newPasswo
     if (user.display_name === user.username) {
       db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(nextUsername, user.id);
     }
+    // A partir de aquí las credenciales del panel son las que mandan: el
+    // arranque ya no vuelve a imponer admin/200 ni ADMIN_*.
+    markAdminCredentialsCustom();
     if (keepSessionToken) {
       db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(user.id, tokenHash(keepSessionToken));
     } else {

@@ -11,9 +11,12 @@ La cuenta admin se crea desde el servidor con `ADMIN_USERNAME` / `ADMIN_PASSWORD
 el usuario y la contraseña en **Admin → Seguridad** y los cambios se conservan
 al reiniciar y al desplegar.
 
-Las variables de entorno solo actúan si todavía no hay ningún administrador;
-así no pisan lo que hayas cambiado en el panel. La cuenta admin admite
-contraseñas desde 3 caracteres; los usuarios del foro siguen necesitando 8.
+La cuenta de arranque (`admin` / `200`, o `ADMIN_*` si las defines) solo se
+reaplica mientras no hayas cambiado las credenciales en el panel. Desde el
+primer cambio, tus credenciales se guardan y sobreviven a reinicios y
+despliegues; `ADMIN_FORCE_RESET=1` vuelve a imponer las del entorno. La cuenta
+admin admite contraseñas desde 3 caracteres; los usuarios del foro siguen
+necesitando 8.
 
 No hay registro público de administradores.
 

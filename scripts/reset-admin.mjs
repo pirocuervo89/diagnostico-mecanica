@@ -73,6 +73,10 @@ try {
       VALUES (?, ?, ?, ?, 'admin', '#f39c12', ?, ?)
     `).run(username, username, salt, hash, now, now);
   }
+  // Marca las credenciales como elegidas por el dueño: el arranque ya no
+  // impondrá admin/200 ni ADMIN_* encima de este cambio.
+  db.exec('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  db.prepare("INSERT INTO app_settings (key, value) VALUES ('admin_credentials_custom', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
   console.log(`Administrador ${existing ? 'actualizado' : 'creado'}: ${username}`);
   if (generated) console.log(`Contraseña temporal: ${password}`);
   else console.log('Contraseña actualizada.');

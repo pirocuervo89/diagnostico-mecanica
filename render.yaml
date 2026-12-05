@@ -16,9 +16,9 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      # Cuenta admin de recuperación. Solo se aplica si aún no hay ningún
-      # administrador o si se activa ADMIN_FORCE_RESET=1; los cambios hechos
-      # en Admin → Seguridad se conservan al reiniciar.
+      # Cuenta admin de recuperación. Solo se aplica mientras no hayas cambiado
+      # las credenciales en Admin → Seguridad, o si activas
+      # ADMIN_FORCE_RESET=1; los cambios del panel se conservan al reiniciar.
       - key: ADMIN_USERNAME
         value: admin
       - key: ADMIN_PASSWORD
