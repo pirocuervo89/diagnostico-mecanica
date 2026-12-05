@@ -14049,7 +14049,7 @@
       "nty",
       "repuestos"
     ],
-    "price": "127,19 €",
+    "price": "126,59 €",
     "listingPrice": "132,48 €",
     "image": "/img/productos/amz-b09l56nqmf.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B09L56NQMF",
@@ -14075,8 +14075,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09L56NQMF"
+    "priceCheckedAt": "2026-12-05T14:28:40.690Z",
+    "priceSource": "Amazon.es · B09L56NQMF",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00breyd7o",
@@ -14119,8 +14123,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00BREYD7O"
+    "priceCheckedAt": "2026-12-05T14:28:43.030Z",
+    "priceSource": "Amazon.es · B00BREYD7O",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b002zrq4hy",
@@ -14166,8 +14174,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B002ZRQ4HY"
+    "priceCheckedAt": "2026-12-05T14:28:45.977Z",
+    "priceSource": "Amazon.es · B002ZRQ4HY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0grvs98v4",
@@ -14213,8 +14225,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GRVS98V4"
+    "priceCheckedAt": "2026-12-05T14:28:48.248Z",
+    "priceSource": "Amazon.es · B0GRVS98V4",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b09537kllb",
@@ -14260,8 +14276,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09537KLLB"
+    "priceCheckedAt": "2026-12-05T14:28:51.060Z",
+    "priceSource": "Amazon.es · B09537KLLB",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b09ydmgnbh",
@@ -14307,8 +14327,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09YDMGNBH"
+    "priceCheckedAt": "2026-12-05T14:28:53.673Z",
+    "priceSource": "Amazon.es · B09YDMGNBH",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0cgj54bwz",
@@ -14354,8 +14378,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0CGJ54BWZ"
+    "priceCheckedAt": "2026-12-05T14:28:56.401Z",
+    "priceSource": "Amazon.es · B0CGJ54BWZ",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b01m29tr9t",
@@ -14401,8 +14429,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B01M29TR9T"
+    "priceCheckedAt": "2026-12-05T14:28:59.059Z",
+    "priceSource": "Amazon.es · B01M29TR9T",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b002nv3tru",
@@ -14445,8 +14477,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B002NV3TRU"
+    "priceCheckedAt": "2026-12-05T14:29:01.473Z",
+    "priceSource": "Amazon.es · B002NV3TRU",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0cb88k49s",
@@ -14492,8 +14528,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0CB88K49S"
+    "priceCheckedAt": "2026-12-05T14:29:03.807Z",
+    "priceSource": "Amazon.es · B0CB88K49S",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00k1gjdi8",
@@ -14539,8 +14579,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00K1GJDI8"
+    "priceCheckedAt": "2026-12-05T14:29:06.819Z",
+    "priceSource": "Amazon.es · B00K1GJDI8",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0068m2p3e",
@@ -14586,8 +14630,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0068M2P3E"
+    "priceCheckedAt": "2026-12-05T14:29:09.700Z",
+    "priceSource": "Amazon.es · B0068M2P3E",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0gy9xhbbv",
@@ -14633,8 +14681,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GY9XHBBV"
+    "priceCheckedAt": "2026-12-05T14:29:11.993Z",
+    "priceSource": "Amazon.es · B0GY9XHBBV",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0fl7h38tj",
@@ -14680,8 +14732,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0FL7H38TJ"
+    "priceCheckedAt": "2026-12-05T14:29:14.602Z",
+    "priceSource": "Amazon.es · B0FL7H38TJ",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b004ks559e",
@@ -14701,7 +14757,7 @@
       "castrol",
       "tuning"
     ],
-    "price": "15,95 €",
+    "price": "15,92 €",
     "listingPrice": "13,90 €",
     "image": "/img/productos/amz-b004ks559e.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B004KS559E",
@@ -14727,8 +14783,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B004KS559E"
+    "priceCheckedAt": "2026-12-05T14:29:17.398Z",
+    "priceSource": "Amazon.es · B004KS559E",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0c813pvbz",
@@ -14773,8 +14833,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0C813PVBZ"
+    "priceCheckedAt": "2026-12-05T14:29:20.004Z",
+    "priceSource": "Amazon.es · B0C813PVBZ",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0025272pw",
@@ -14820,8 +14884,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0025272PW"
+    "priceCheckedAt": "2026-12-05T14:29:22.597Z",
+    "priceSource": "Amazon.es · B0025272PW",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0ggh3x4td",
@@ -14867,8 +14935,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GGH3X4TD"
+    "priceCheckedAt": "2026-12-05T14:29:25.215Z",
+    "priceSource": "Amazon.es · B0GGH3X4TD",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0db4gwcb2",
@@ -14914,8 +14986,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0DB4GWCB2"
+    "priceCheckedAt": "2026-12-05T14:29:27.806Z",
+    "priceSource": "Amazon.es · B0DB4GWCB2",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0f7xy45s2",
@@ -14961,8 +15037,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0F7XY45S2"
+    "priceCheckedAt": "2026-12-05T14:29:30.265Z",
+    "priceSource": "Amazon.es · B0F7XY45S2",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0dspt6dgr",
@@ -15008,8 +15088,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0DSPT6DGR"
+    "priceCheckedAt": "2026-12-05T14:29:32.644Z",
+    "priceSource": "Amazon.es · B0DSPT6DGR",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0grtkkrhy",
@@ -15055,8 +15139,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GRTKKRHY"
+    "priceCheckedAt": "2026-12-05T14:29:35.805Z",
+    "priceSource": "Amazon.es · B0GRTKKRHY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0bjdx7fd6",
@@ -15102,8 +15190,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0BJDX7FD6"
+    "priceCheckedAt": "2026-12-05T14:29:38.664Z",
+    "priceSource": "Amazon.es · B0BJDX7FD6",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0h4mqlb9x",
@@ -15148,8 +15240,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0H4MQLB9X"
+    "priceCheckedAt": "2026-12-05T14:29:41.218Z",
+    "priceSource": "Amazon.es · B0H4MQLB9X",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0bpyx36hr",
@@ -15195,8 +15291,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0BPYX36HR"
+    "priceCheckedAt": "2026-12-05T14:29:43.631Z",
+    "priceSource": "Amazon.es · B0BPYX36HR",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00ajtg5si",
@@ -15241,8 +15341,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00AJTG5SI"
+    "priceCheckedAt": "2026-12-05T14:29:46.354Z",
+    "priceSource": "Amazon.es · B00AJTG5SI",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0gvf9bxpn",
@@ -15288,8 +15392,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GVF9BXPN"
+    "priceCheckedAt": "2026-12-05T14:29:49.048Z",
+    "priceSource": "Amazon.es · B0GVF9BXPN",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b008dsdt36",
@@ -15335,8 +15443,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B008DSDT36"
+    "priceCheckedAt": "2026-12-05T14:29:51.864Z",
+    "priceSource": "Amazon.es · B008DSDT36",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0dhfn28sw",
@@ -15382,8 +15494,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0DHFN28SW"
+    "priceCheckedAt": "2026-12-05T14:29:54.607Z",
+    "priceSource": "Amazon.es · B0DHFN28SW",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b006260fva",
@@ -15429,8 +15545,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B006260FVA"
+    "priceCheckedAt": "2026-12-05T14:29:57.487Z",
+    "priceSource": "Amazon.es · B006260FVA",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b014pdfek8",
@@ -15476,8 +15596,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B014PDFEK8"
+    "priceCheckedAt": "2026-12-05T14:29:59.973Z",
+    "priceSource": "Amazon.es · B014PDFEK8",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0fmk94vrm",
@@ -15523,8 +15647,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0FMK94VRM"
+    "priceCheckedAt": "2026-12-05T14:30:02.780Z",
+    "priceSource": "Amazon.es · B0FMK94VRM",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0d6bt6qs7",
@@ -15570,8 +15698,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0D6BT6QS7"
+    "priceCheckedAt": "2026-12-05T14:30:05.614Z",
+    "priceSource": "Amazon.es · B0D6BT6QS7",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b09ctpv4bl",
@@ -15617,8 +15749,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09CTPV4BL"
+    "priceCheckedAt": "2026-12-05T14:30:08.516Z",
+    "priceSource": "Amazon.es · B09CTPV4BL",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00dzm21z2",
@@ -15664,8 +15800,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00DZM21Z2"
+    "priceCheckedAt": "2026-12-05T14:30:11.088Z",
+    "priceSource": "Amazon.es · B00DZM21Z2",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0bw9hj395",
@@ -15711,8 +15851,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0BW9HJ395"
+    "priceCheckedAt": "2026-12-05T14:30:13.624Z",
+    "priceSource": "Amazon.es · B0BW9HJ395",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b002zrq4jc",
@@ -15758,8 +15902,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B002ZRQ4JC"
+    "priceCheckedAt": "2026-12-05T14:30:16.145Z",
+    "priceSource": "Amazon.es · B002ZRQ4JC",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0fdgnqy72",
@@ -15805,8 +15953,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0FDGNQY72"
+    "priceCheckedAt": "2026-12-05T14:30:18.664Z",
+    "priceSource": "Amazon.es · B0FDGNQY72",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b09ch3wq2k",
@@ -15852,8 +16004,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09CH3WQ2K"
+    "priceCheckedAt": "2026-12-05T14:30:21.217Z",
+    "priceSource": "Amazon.es · B09CH3WQ2K",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0gjs43gq3",
@@ -15899,8 +16055,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GJS43GQ3"
+    "priceCheckedAt": "2026-12-05T14:30:24.148Z",
+    "priceSource": "Amazon.es · B0GJS43GQ3",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0fxr5mgms",
@@ -15920,7 +16080,7 @@
       "repomanda",
       "tuning"
     ],
-    "price": "57,08 €",
+    "price": "152,00 €",
     "listingPrice": "109,99 €",
     "image": "/img/productos/amz-b0fxr5mgms.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B0FXR5MGMS",
@@ -15946,8 +16106,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0FXR5MGMS"
+    "priceCheckedAt": "2026-12-05T14:30:26.519Z",
+    "priceSource": "Amazon.es · B0FXR5MGMS",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b01m5li4jp",
@@ -15993,8 +16157,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B01M5LI4JP"
+    "priceCheckedAt": "2026-12-05T14:30:29.035Z",
+    "priceSource": "Amazon.es · B01M5LI4JP",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b078xc7x71",
@@ -16040,8 +16208,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B078XC7X71"
+    "priceCheckedAt": "2026-12-05T14:30:31.501Z",
+    "priceSource": "Amazon.es · B078XC7X71",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b074l8c9zh",
@@ -16061,7 +16233,7 @@
       "tuning",
       "valeo"
     ],
-    "price": "47,81 €",
+    "price": "57,91 €",
     "listingPrice": "47,99 €",
     "image": "/img/productos/amz-b074l8c9zh.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B074L8C9ZH",
@@ -16087,8 +16259,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B074L8C9ZH"
+    "priceCheckedAt": "2026-12-05T14:30:33.856Z",
+    "priceSource": "Amazon.es · B074L8C9ZH",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0gyyrzs1j",
@@ -16134,8 +16310,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GYYRZS1J"
+    "priceCheckedAt": "2026-12-05T14:30:36.395Z",
+    "priceSource": "Amazon.es · B0GYYRZS1J",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b01m6cxp1x",
@@ -16181,8 +16361,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B01M6CXP1X"
+    "priceCheckedAt": "2026-12-05T14:30:39.047Z",
+    "priceSource": "Amazon.es · B01M6CXP1X",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b001rlqjba",
@@ -16202,7 +16386,7 @@
       "ngk",
       "repuestos"
     ],
-    "price": "24,81 €",
+    "price": "17,26 €",
     "listingPrice": "21,03 €",
     "image": "/img/productos/amz-b001rlqjba.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B001RLQJBA",
@@ -16228,8 +16412,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B001RLQJBA"
+    "priceCheckedAt": "2026-12-05T14:30:41.758Z",
+    "priceSource": "Amazon.es · B001RLQJBA",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00b8x7lnw",
@@ -16272,8 +16460,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00B8X7LNW"
+    "priceCheckedAt": "2026-12-05T14:30:44.356Z",
+    "priceSource": "Amazon.es · B00B8X7LNW",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00b9b4ddy",
@@ -16319,8 +16511,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00B9B4DDY"
+    "priceCheckedAt": "2026-12-05T14:30:47.281Z",
+    "priceSource": "Amazon.es · B00B9B4DDY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0bmtkprbl",
@@ -16366,8 +16562,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0BMTKPRBL"
+    "priceCheckedAt": "2026-12-05T14:30:49.667Z",
+    "priceSource": "Amazon.es · B0BMTKPRBL",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b01cd07xoa",
@@ -16413,8 +16613,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B01CD07XOA"
+    "priceCheckedAt": "2026-12-05T14:30:52.400Z",
+    "priceSource": "Amazon.es · B01CD07XOA",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b087mc6554",
@@ -16460,8 +16664,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B087MC6554"
+    "priceCheckedAt": "2026-12-05T14:30:54.830Z",
+    "priceSource": "Amazon.es · B087MC6554",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b09ctjph57",
@@ -16507,8 +16715,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09CTJPH57"
+    "priceCheckedAt": "2026-12-05T14:30:57.242Z",
+    "priceSource": "Amazon.es · B09CTJPH57",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b075gxv6rd",
@@ -16554,8 +16766,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B075GXV6RD"
+    "priceCheckedAt": "2026-12-05T14:30:59.532Z",
+    "priceSource": "Amazon.es · B075GXV6RD",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0dmfbxmvs",
@@ -16601,8 +16817,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0DMFBXMVS"
+    "priceCheckedAt": "2026-12-05T14:31:01.863Z",
+    "priceSource": "Amazon.es · B0DMFBXMVS",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0bslgpchk",
@@ -16648,8 +16868,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0BSLGPCHK"
+    "priceCheckedAt": "2026-12-05T14:31:04.531Z",
+    "priceSource": "Amazon.es · B0BSLGPCHK",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0039234vi",
@@ -16695,8 +16919,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0039234VI"
+    "priceCheckedAt": "2026-12-05T14:31:07.310Z",
+    "priceSource": "Amazon.es · B0039234VI",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0cy5bktdh",
@@ -16742,8 +16970,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0CY5BKTDH"
+    "priceCheckedAt": "2026-12-05T14:31:10.190Z",
+    "priceSource": "Amazon.es · B0CY5BKTDH",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00dpib6do",
@@ -16761,7 +16993,7 @@
       "repuestos",
       "trw"
     ],
-    "price": "18,99 €",
+    "price": "16,90 €",
     "listingPrice": "16,99 €",
     "image": "/img/productos/amz-b00dpib6do.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B00DPIB6DO",
@@ -16787,8 +17019,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00DPIB6DO"
+    "priceCheckedAt": "2026-12-05T14:31:12.581Z",
+    "priceSource": "Amazon.es · B00DPIB6DO",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b002zrq42e",
@@ -16834,8 +17070,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B002ZRQ42E"
+    "priceCheckedAt": "2026-12-05T14:31:15.015Z",
+    "priceSource": "Amazon.es · B002ZRQ42E",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00a9uwmrk",
@@ -16881,8 +17121,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00A9UWMRK"
+    "priceCheckedAt": "2026-12-05T14:31:17.817Z",
+    "priceSource": "Amazon.es · B00A9UWMRK",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b07v2hw6p8",
@@ -16928,8 +17172,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B07V2HW6P8"
+    "priceCheckedAt": "2026-12-05T14:31:20.250Z",
+    "priceSource": "Amazon.es · B07V2HW6P8",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00b9b7bme",
@@ -16975,8 +17223,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00B9B7BME"
+    "priceCheckedAt": "2026-12-05T14:31:22.727Z",
+    "priceSource": "Amazon.es · B00B9B7BME",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0btkycxwf",
@@ -17022,8 +17274,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0BTKYCXWF"
+    "priceCheckedAt": "2026-12-05T14:31:25.043Z",
+    "priceSource": "Amazon.es · B0BTKYCXWF",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0g43lmtrx",
@@ -17069,8 +17325,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0G43LMTRX"
+    "priceCheckedAt": "2026-12-05T14:31:27.743Z",
+    "priceSource": "Amazon.es · B0G43LMTRX",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0gqgfvfrv",
@@ -17116,8 +17376,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GQGFVFRV"
+    "priceCheckedAt": "2026-12-05T14:31:30.251Z",
+    "priceSource": "Amazon.es · B0GQGFVFRV",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0f313hpkm",
@@ -17163,8 +17427,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0F313HPKM"
+    "priceCheckedAt": "2026-12-05T14:31:32.989Z",
+    "priceSource": "Amazon.es · B0F313HPKM",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00by6kf6i",
@@ -17210,8 +17478,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00BY6KF6I"
+    "priceCheckedAt": "2026-12-05T14:31:35.722Z",
+    "priceSource": "Amazon.es · B00BY6KF6I",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0c6td5p6n",
@@ -17255,8 +17527,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0C6TD5P6N"
+    "priceCheckedAt": "2026-12-05T14:31:38.355Z",
+    "priceSource": "Amazon.es · B0C6TD5P6N",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b003cldioy",
@@ -17302,8 +17578,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B003CLDIOY"
+    "priceCheckedAt": "2026-12-05T14:31:41.305Z",
+    "priceSource": "Amazon.es · B003CLDIOY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b09ww5896r",
@@ -17349,8 +17629,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09WW5896R"
+    "priceCheckedAt": "2026-12-05T14:31:44.050Z",
+    "priceSource": "Amazon.es · B09WW5896R",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0039buena",
@@ -17396,8 +17680,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0039BUENA"
+    "priceCheckedAt": "2026-12-05T14:31:46.801Z",
+    "priceSource": "Amazon.es · B0039BUENA",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0f6c9956b",
@@ -17443,8 +17731,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0F6C9956B"
+    "priceCheckedAt": "2026-12-05T14:31:49.279Z",
+    "priceSource": "Amazon.es · B0F6C9956B",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00bhhhgkc",
@@ -17490,8 +17782,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00BHHHGKC"
+    "priceCheckedAt": "2026-12-05T14:31:51.900Z",
+    "priceSource": "Amazon.es · B00BHHHGKC",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b07kvbvlpk",
@@ -17511,7 +17807,7 @@
       "ridex",
       "suspensión"
     ],
-    "price": "73,42 €",
+    "price": "77,74 €",
     "listingPrice": "77,50 €",
     "image": "/img/productos/amz-b07kvbvlpk.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B07KVBVLPK",
@@ -17537,8 +17833,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B07KVBVLPK"
+    "priceCheckedAt": "2026-12-05T14:31:54.435Z",
+    "priceSource": "Amazon.es · B07KVBVLPK",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00625zcwi",
@@ -17558,7 +17858,7 @@
       "gates",
       "repuestos"
     ],
-    "price": "65,90 €",
+    "price": "57,54 €",
     "listingPrice": "84,93 €",
     "image": "/img/productos/amz-b00625zcwi.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B00625ZCWI",
@@ -17584,8 +17884,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00625ZCWI"
+    "priceCheckedAt": "2026-12-05T14:31:57.180Z",
+    "priceSource": "Amazon.es · B00625ZCWI",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b01n3ydwdy",
@@ -17631,8 +17935,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B01N3YDWDY"
+    "priceCheckedAt": "2026-12-05T14:31:59.993Z",
+    "priceSource": "Amazon.es · B01N3YDWDY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b07yqtns9p",
@@ -17678,8 +17986,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B07YQTNS9P"
+    "priceCheckedAt": "2026-12-05T14:32:02.375Z",
+    "priceSource": "Amazon.es · B07YQTNS9P",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b08r74tm2w",
@@ -17725,8 +18037,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B08R74TM2W"
+    "priceCheckedAt": "2026-12-05T14:32:05.058Z",
+    "priceSource": "Amazon.es · B08R74TM2W",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00f864kbq",
@@ -17770,8 +18086,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00F864KBQ"
+    "priceCheckedAt": "2026-12-05T14:32:07.573Z",
+    "priceSource": "Amazon.es · B00F864KBQ",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b077mdcgk7",
@@ -17817,8 +18137,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B077MDCGK7"
+    "priceCheckedAt": "2026-12-05T14:32:09.917Z",
+    "priceSource": "Amazon.es · B077MDCGK7",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0dkfcv6jk",
@@ -17864,8 +18188,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0DKFCV6JK"
+    "priceCheckedAt": "2026-12-05T14:32:12.592Z",
+    "priceSource": "Amazon.es · B0DKFCV6JK",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0c6tv6sty",
@@ -17908,8 +18236,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0C6TV6STY"
+    "priceCheckedAt": "2026-12-05T14:32:15.312Z",
+    "priceSource": "Amazon.es · B0C6TV6STY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b004fujiqs",
@@ -17952,8 +18284,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B004FUJIQS"
+    "priceCheckedAt": "2026-12-05T14:32:18.333Z",
+    "priceSource": "Amazon.es · B004FUJIQS",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0cjj6sj45",
@@ -17999,8 +18335,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0CJJ6SJ45"
+    "priceCheckedAt": "2026-12-05T14:32:21.128Z",
+    "priceSource": "Amazon.es · B0CJJ6SJ45",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b006dhrdze",
@@ -18043,8 +18383,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B006DHRDZE"
+    "priceCheckedAt": "2026-12-05T14:32:23.652Z",
+    "priceSource": "Amazon.es · B006DHRDZE",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00bjm5du0",
@@ -18090,8 +18434,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00BJM5DU0"
+    "priceCheckedAt": "2026-12-05T14:32:26.398Z",
+    "priceSource": "Amazon.es · B00BJM5DU0",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00wmrppbs",
@@ -18137,8 +18485,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00WMRPPBS"
+    "priceCheckedAt": "2026-12-05T14:32:29.122Z",
+    "priceSource": "Amazon.es · B00WMRPPBS",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0b213pkts",
@@ -18184,8 +18536,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0B213PKTS"
+    "priceCheckedAt": "2026-12-05T14:32:31.783Z",
+    "priceSource": "Amazon.es · B0B213PKTS",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00p579bg2",
@@ -18231,8 +18587,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00P579BG2"
+    "priceCheckedAt": "2026-12-05T14:32:34.489Z",
+    "priceSource": "Amazon.es · B00P579BG2",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b014pdfkxy",
@@ -18278,8 +18638,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B014PDFKXY"
+    "priceCheckedAt": "2026-12-05T14:32:36.861Z",
+    "priceSource": "Amazon.es · B014PDFKXY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0h2v8ygf8",
@@ -18325,8 +18689,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0H2V8YGF8"
+    "priceCheckedAt": "2026-12-05T14:32:39.350Z",
+    "priceSource": "Amazon.es · B0H2V8YGF8",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0dbk9yv52",
@@ -18372,8 +18740,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0DBK9YV52"
+    "priceCheckedAt": "2026-12-05T14:32:42.238Z",
+    "priceSource": "Amazon.es · B0DBK9YV52",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b09kc2m9bv",
@@ -18419,8 +18791,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B09KC2M9BV"
+    "priceCheckedAt": "2026-12-05T14:32:44.678Z",
+    "priceSource": "Amazon.es · B09KC2M9BV",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0068nktky",
@@ -18439,7 +18815,7 @@
       "luk",
       "repuestos"
     ],
-    "price": "266,32 €",
+    "price": "266,47 €",
     "listingPrice": "281,77 €",
     "image": "/img/productos/amz-b0068nktky.webp",
     "affiliateUrl": "https://www.amazon.es/dp/B0068NKTKY",
@@ -18465,8 +18841,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0068NKTKY"
+    "priceCheckedAt": "2026-12-05T14:32:47.202Z",
+    "priceSource": "Amazon.es · B0068NKTKY",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0b5939jc2",
@@ -18512,8 +18892,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0B5939JC2"
+    "priceCheckedAt": "2026-12-05T14:32:49.924Z",
+    "priceSource": "Amazon.es · B0B5939JC2",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0cdm1123p",
@@ -18554,8 +18938,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0CDM1123P"
+    "priceCheckedAt": "2026-12-05T14:32:52.511Z",
+    "priceSource": "Amazon.es · B0CDM1123P",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0068m0sag",
@@ -18601,8 +18989,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0068M0SAG"
+    "priceCheckedAt": "2026-12-05T14:32:55.137Z",
+    "priceSource": "Amazon.es · B0068M0SAG",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0gx5wct8t",
@@ -18648,8 +19040,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B0GX5WCT8T"
+    "priceCheckedAt": "2026-12-05T14:32:58.066Z",
+    "priceSource": "Amazon.es · B0GX5WCT8T",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b00wn3cf2i",
@@ -18695,8 +19091,12 @@
       "link",
       "seller"
     ],
-    "priceCheckedAt": "2026-12-04",
-    "priceSource": "Amazon.es · B00WN3CF2I"
+    "priceCheckedAt": "2026-12-05T14:33:01.066Z",
+    "priceSource": "Amazon.es · B00WN3CF2I",
+    "priceStatus": "verified",
+    "priceSyncError": null,
+    "priceSyncFailedAt": null,
+    "priceRetryAfter": null
   },
   {
     "id": "amz-b0bgy3mftt",

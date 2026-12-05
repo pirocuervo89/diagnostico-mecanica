@@ -96,6 +96,39 @@ export function markPriceFailure(item, error, now = Date.now()) {
   return true;
 }
 
+/**
+ * Extrae el precio de compra actual de la ficha de Amazon. Ignora a propósito
+ * los bloques «Nuevos (2) desde X €», el precio recomendado/PVP y las ofertas
+ * de otros vendedores: guardarlos hacía que la web mostrara un importe que no
+ * era el del botón de compra (p. ej. 305,57 € de otro vendedor en vez de
+ * 370,00 €). Si no hay precio de compra claro, devuelve null y no se toca la
+ * ficha.
+ */
+export function extractAmazonPrice(html) {
+  const text = String(html || '');
+  const blocks = [
+    text.match(/id="corePriceDisplay_desktop_feature_div"([\s\S]{0,6000})/)?.[1],
+    text.match(/id="corePrice_feature_div"([\s\S]{0,6000})/)?.[1],
+    text.match(/id="priceblock_ourprice"[^>]*>([\s\S]{0,160})/)?.[1],
+    text.match(/id="price_inside_buybox"[^>]*>([\s\S]{0,160})/)?.[1],
+    text.match(/id="newBuyBoxPrice"[^>]*>([\s\S]{0,160})/)?.[1]
+  ].filter(Boolean);
+  for (const block of blocks) {
+    const re = /a-offscreen">([^<]+)</g;
+    let match;
+    while ((match = re.exec(block))) {
+      // El PVP/recomendado va en un span a-text-price: no es el precio de compra.
+      const opening = (block.slice(Math.max(0, match.index - 400), match.index).match(/<span[^>]*>/g) || []).slice(-2).join(' ');
+      if (/a-text-price|basisPrice/i.test(opening)) continue;
+      const before = block.slice(Math.max(0, match.index - 200), match.index).replace(/<[^>]+>/g, ' ');
+      if (/Nuevos\s*\(\d+\)\s*desde|desde\s*$|Precio recomendado|\bPVP\b/i.test(before)) continue;
+      const price = parsePrice(match[1]);
+      if (price) return price;
+    }
+  }
+  return null;
+}
+
 export async function fetchAmazonPrice(asin, { fetchImpl = fetch } = {}) {
   const url = `https://www.amazon.es/dp/${encodeURIComponent(asin)}`;
   const res = await fetchImpl(url, {
@@ -109,12 +142,11 @@ export async function fetchAmazonPrice(asin, { fetchImpl = fetch } = {}) {
   });
   if (!res.ok) return { error: `HTTP ${res.status}` };
   const html = await res.text();
-  const core = html.match(/id="corePrice_feature_div"[\s\S]{0,4000}?a-offscreen">([^<]+)</);
-  const any = html.match(/a-offscreen">([\d.]+,\d{2})\s*€</);
-  const price = parsePrice(core?.[1] || any?.[1] || '');
+  const price = extractAmazonPrice(html);
   if (!price) {
-    const unavailable = /No disponible|Actualmente no disponible|Sin stock/i.test(html);
-    return { error: unavailable ? 'sin stock' : 'sin precio en la ficha' };
+    const availability = html.match(/id="availability"([\s\S]{0,800})/)?.[1] || '';
+    const unavailable = /No disponible|Sin stock/i.test(availability) || /id="outOfStock"/.test(html);
+    return { error: unavailable ? 'sin stock' : 'sin precio de compra en la ficha' };
   }
   return { price };
 }

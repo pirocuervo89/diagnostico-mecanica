@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePrice, priceIsStale, applyPrice, hasNumericPrice, markPriceFailure } from '../src/lib/price_sync.js';
+import { parsePrice, priceIsStale, applyPrice, hasNumericPrice, markPriceFailure, extractAmazonPrice } from '../src/lib/price_sync.js';
 
 test('parsePrice normaliza importes españoles y descarta lo que no es una cifra', () => {
   assert.equal(parsePrice('156,28 €'), '156,28 €');
@@ -41,6 +41,27 @@ test('applyPrice guarda el precio observado y no inventa cifras', () => {
   const untouched = { id: 'y', price: 'Consultar' };
   assert.equal(applyPrice(untouched, null, 'Amazon.es', '2026-11-08'), false);
   assert.equal(untouched.price, 'Consultar');
+});
+
+test('extrae el precio de compra y no el de otros vendedores', () => {
+  // Caso real: el bloque de compra muestra 370,00 € y después «Nuevos (2) desde 305,57 €».
+  const buybox = `<div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">370,00€</span></span>` +
+    `<div>Nuevos (2) desde <span class="a-offscreen">305,57€</span></div></div>`;
+  assert.equal(extractAmazonPrice(buybox), '370,00 €');
+
+  // Sin precio de compra: solo hay una oferta de otro vendedor. No se guarda.
+  const onlyThirdParty = `<div id="corePrice_feature_div"><div>Nuevos (2) desde ` +
+    `<span class="a-offscreen">305,57€</span></div></div>`;
+  assert.equal(extractAmazonPrice(onlyThirdParty), null);
+
+  // Precio recomendado tachado (15,94 €) antes del precio actual (14,95 €).
+  const recommended = `<div id="corePrice_feature_div">` +
+    `<span class="a-text-price"><span class="a-offscreen">15,94€</span></span>` +
+    `<span class="a-price"><span class="a-offscreen">14,95€</span></span></div>`;
+  assert.equal(extractAmazonPrice(recommended), '14,95 €');
+
+  // Sin ningún precio disponible.
+  assert.equal(extractAmazonPrice('<div id="corePrice_feature_div"></div>'), null);
 });
 
 test('un fallo conserva la fecha real y pospone el reintento', () => {

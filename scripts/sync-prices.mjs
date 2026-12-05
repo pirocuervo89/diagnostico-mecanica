@@ -13,6 +13,7 @@
  *   node scripts/sync-prices.mjs --dry      → no escribe nada
  */
 import fs from 'node:fs/promises';
+import { extractAmazonPrice } from '../src/lib/price_sync.js';
 
 const CATALOG = 'data/products.json';
 const BACKUP = 'data/products.json.bak-prices';
@@ -52,11 +53,12 @@ async function priceFromAmazon(asin) {
   if (/captcha|api-services-support@amazon/i.test(html) && !/corePrice/.test(html)) {
     return { error: 'bloqueo anti-robot' };
   }
-  const core = html.match(/id="corePrice_feature_div"[\s\S]{0,4000}?a-offscreen">([^<]+)</);
-  const any = html.match(/a-offscreen">([\d.]+,\d{2})\s*€</);
-  const price = normalise(core?.[1] || any?.[1] || '');
-  const unavailable = /No disponible|Actualmente no disponible|Sin stock/i.test(html);
-  if (!price) return { error: unavailable ? 'sin stock' : 'sin precio en la ficha' };
+  const price = extractAmazonPrice(html);
+  if (!price) {
+    const availability = html.match(/id="availability"([\s\S]{0,800})/)?.[1] || '';
+    const unavailable = /No disponible|Sin stock/i.test(availability) || /id="outOfStock"/.test(html);
+    return { error: unavailable ? 'sin stock' : 'sin precio de compra en la ficha' };
+  }
   return { price };
 }
 
