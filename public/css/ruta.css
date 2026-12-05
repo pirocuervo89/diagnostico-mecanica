@@ -307,7 +307,55 @@
   0% { transform: scale(.6); opacity: .9; }
   100% { transform: scale(2.1); opacity: 0; }
 }
+/* Voice indicator classes */
+.ruta-modo-voz {
+  position: absolute;
+  top: 80px;
+  left: 10px;
+  right: 10px;
+  pointer-events: none;
+  z-index: 1999;
+  background: rgba(56, 225, 255, .1);
+  border: 1px solid rgba(56, 225, 255, .3);
+  border-radius: 12px;
+  padding: 8px 12px;
+  backdrop-filter: blur(10px);
+  animation: vozEntrada .3s ease forwards;
+  opacity: 0;
+}
+@keyframes vozEntrada {
+  to { opacity: 1; }
+}
+
+.ruta-voz-texto {
+  font-size: 12px;
+  color: #bff0ff;
+  font-weight: 600;
+}
+
+.ruta-voz-flecha {
+  margin-left: 6px;
+  font-size: 14px;
+  color: #38e1ff;
+}
+
+/* Ensure voice pulse indicator is visible */
+.ruta-voz-indicador {
+  width: 10px;
+  height: 10px;
+  background: #38e1ff;
+  border-radius: 50%;
+  animation: vozPulse 1s ease infinite;
+  box-shadow: 0 0 10px #38e1ff;
+}
+
+/* Fallback for reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  .ruta-voz-indicador {
+    animation: none;
+    box-shadow: none;
+  }
+}@media (prefers-reduced-motion: reduce) {
   .ruta-punto-halo, .ruta-calc i, .ruta-alert { animation: none !important; }
 }
 
@@ -479,7 +527,55 @@ body.ruta-pantalla-completa { overflow: hidden; }
 .ruta-shell[data-tema="dia"] .ruta-results { background: rgba(255, 255, 255, .97); }
 .ruta-shell[data-tema="dia"] .ruta-fab { background: rgba(255, 255, 255, .95); color: #0e1a2b; }
 
+/* Voice indicator classes */
+.ruta-modo-voz {
+  position: absolute;
+  top: 80px;
+  left: 10px;
+  right: 10px;
+  pointer-events: none;
+  z-index: 1999;
+  background: rgba(56, 225, 255, .1);
+  border: 1px solid rgba(56, 225, 255, .3);
+  border-radius: 12px;
+  padding: 8px 12px;
+  backdrop-filter: blur(10px);
+  animation: vozEntrada .3s ease forwards;
+  opacity: 0;
+}
+@keyframes vozEntrada {
+  to { opacity: 1; }
+}
+
+.ruta-voz-texto {
+  font-size: 12px;
+  color: #bff0ff;
+  font-weight: 600;
+}
+
+.ruta-voz-flecha {
+  margin-left: 6px;
+  font-size: 14px;
+  color: #38e1ff;
+}
+
+/* Ensure voice pulse indicator is visible */
+.ruta-voz-indicador {
+  width: 10px;
+  height: 10px;
+  background: #38e1ff;
+  border-radius: 50%;
+  animation: vozPulse 1s ease infinite;
+  box-shadow: 0 0 10px #38e1ff;
+}
+
+/* Fallback for reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  .ruta-voz-indicador {
+    animation: none;
+    box-shadow: none;
+  }
+}@media (prefers-reduced-motion: reduce) {
   .ruta-coche { transition: none; }
 }
 
@@ -3263,7 +3359,55 @@ body.viendo-ruta .pwa-install { display: none !important; }
   0%, 100% { box-shadow: 0 10px 30px -8px rgba(255, 77, 109, .9), 0 0 24px -6px rgba(255, 77, 109, .8); }
   50% { box-shadow: 0 10px 30px -8px rgba(255, 77, 109, .9), 0 0 38px 2px rgba(255, 77, 109, .95); }
 }
+/* Voice indicator classes */
+.ruta-modo-voz {
+  position: absolute;
+  top: 80px;
+  left: 10px;
+  right: 10px;
+  pointer-events: none;
+  z-index: 1999;
+  background: rgba(56, 225, 255, .1);
+  border: 1px solid rgba(56, 225, 255, .3);
+  border-radius: 12px;
+  padding: 8px 12px;
+  backdrop-filter: blur(10px);
+  animation: vozEntrada .3s ease forwards;
+  opacity: 0;
+}
+@keyframes vozEntrada {
+  to { opacity: 1; }
+}
+
+.ruta-voz-texto {
+  font-size: 12px;
+  color: #bff0ff;
+  font-weight: 600;
+}
+
+.ruta-voz-flecha {
+  margin-left: 6px;
+  font-size: 14px;
+  color: #38e1ff;
+}
+
+/* Ensure voice pulse indicator is visible */
+.ruta-voz-indicador {
+  width: 10px;
+  height: 10px;
+  background: #38e1ff;
+  border-radius: 50%;
+  animation: vozPulse 1s ease infinite;
+  box-shadow: 0 0 10px #38e1ff;
+}
+
+/* Fallback for reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  .ruta-voz-indicador {
+    animation: none;
+    box-shadow: none;
+  }
+}@media (prefers-reduced-motion: reduce) {
   .ruta-fab-parar { animation: none; }
 }
 
@@ -4104,7 +4248,55 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 }
 
 /* Reduced motion fallback */
+/* Voice indicator classes */
+.ruta-modo-voz {
+  position: absolute;
+  top: 80px;
+  left: 10px;
+  right: 10px;
+  pointer-events: none;
+  z-index: 1999;
+  background: rgba(56, 225, 255, .1);
+  border: 1px solid rgba(56, 225, 255, .3);
+  border-radius: 12px;
+  padding: 8px 12px;
+  backdrop-filter: blur(10px);
+  animation: vozEntrada .3s ease forwards;
+  opacity: 0;
+}
+@keyframes vozEntrada {
+  to { opacity: 1; }
+}
+
+.ruta-voz-texto {
+  font-size: 12px;
+  color: #bff0ff;
+  font-weight: 600;
+}
+
+.ruta-voz-flecha {
+  margin-left: 6px;
+  font-size: 14px;
+  color: #38e1ff;
+}
+
+/* Ensure voice pulse indicator is visible */
+.ruta-voz-indicador {
+  width: 10px;
+  height: 10px;
+  background: #38e1ff;
+  border-radius: 50%;
+  animation: vozPulse 1s ease infinite;
+  box-shadow: 0 0 10px #38e1ff;
+}
+
+/* Fallback for reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  .ruta-voz-indicador {
+    animation: none;
+    box-shadow: none;
+  }
+}@media (prefers-reduced-motion: reduce) {
   .ruta-shell *, 
   .ruta-fab::before, 
   .ruta-banner.pulsando, 
@@ -4214,7 +4406,55 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 }
 
 /* Reduced motion */
+/* Voice indicator classes */
+.ruta-modo-voz {
+  position: absolute;
+  top: 80px;
+  left: 10px;
+  right: 10px;
+  pointer-events: none;
+  z-index: 1999;
+  background: rgba(56, 225, 255, .1);
+  border: 1px solid rgba(56, 225, 255, .3);
+  border-radius: 12px;
+  padding: 8px 12px;
+  backdrop-filter: blur(10px);
+  animation: vozEntrada .3s ease forwards;
+  opacity: 0;
+}
+@keyframes vozEntrada {
+  to { opacity: 1; }
+}
+
+.ruta-voz-texto {
+  font-size: 12px;
+  color: #bff0ff;
+  font-weight: 600;
+}
+
+.ruta-voz-flecha {
+  margin-left: 6px;
+  font-size: 14px;
+  color: #38e1ff;
+}
+
+/* Ensure voice pulse indicator is visible */
+.ruta-voz-indicador {
+  width: 10px;
+  height: 10px;
+  background: #38e1ff;
+  border-radius: 50%;
+  animation: vozPulse 1s ease infinite;
+  box-shadow: 0 0 10px #38e1ff;
+}
+
+/* Fallback for reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  .ruta-voz-indicador {
+    animation: none;
+    box-shadow: none;
+  }
+}@media (prefers-reduced-motion: reduce) {
   #rutaGps.animating, 
   .ruta-alerta-auto, 
   .ruta-ruta-preview .ruta-punto-preview, 
