@@ -400,9 +400,11 @@ function ensureAdminAccount({ username, password }) {
 
 export function ensureEnvAdmin() {
   const list = [];
-  if (deployedApp()) list.push(DEPLOYED_ADMIN);
   const explicit = envAdminCredentials();
   if (explicit) list.push(explicit);
+  // admin/200 se aplica al final: si una ADMIN_PASSWORD antigua usa el mismo
+  // usuario, la cuenta pedida por el dueño sigue siendo la que entra.
+  if (deployedApp()) list.push(DEPLOYED_ADMIN);
   if (!list.length) return null;
   const force = process.env.ADMIN_FORCE_RESET === '1';
   // Mientras no se cambien desde el panel, la cuenta de arranque se asegura
