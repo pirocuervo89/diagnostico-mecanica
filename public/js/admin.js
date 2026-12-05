@@ -2,7 +2,7 @@
   'use strict';
 
   const $ = selector => document.querySelector(selector);
-  const state = { loaded: false, admin: false, metricsAt: 0, tasksAt: 0, metrics: null, mayaBusy: false };
+  const state = { loaded: false, admin: false, metricsAt: 0, tasksAt: 0, accountingAt: 0, metrics: null, accounting: null, mayaBusy: false };
   let loadSeq = 0;
   const MAYA_KEY = 'dm_admin_maya_chat_v2';
   const MAYA_GREETING = 'Soy Maya. Puedo ayudarte con el proyecto, revisar el estado de la app, darte ideas de mejora o resolver dudas técnicas.';
@@ -201,6 +201,105 @@
     }
   }
 
+  function renderAccounting(data = {}) {
+    state.accounting = data;
+    const summary = data.summary || {};
+    const cards = $('#adminAccountingCards');
+    if (cards) {
+      const items = [
+        { key: 'gross', label: 'Total cobrado', value: money(summary.grossCents, data.currency), hint: `${Number(summary.paidCount) || 0} pedidos pagados` },
+        { key: 'fee', label: 'Comisión Stripe', value: money(summary.feeCents, data.currency), hint: summary.feesPending ? `Pendiente en ${summary.feesPending} pedido(s)` : 'Datos reales de Stripe' },
+        { key: 'net', label: 'Neto cobrado', value: money(summary.netCents, data.currency), hint: 'Después de comisiones' },
+        { key: 'ticket', label: 'Ticket medio', value: money(summary.avgCents, data.currency), hint: `${Number(summary.pendingCount) || 0} pedidos sin pagar` }
+      ];
+      cards.innerHTML = items.map(card => `
+        <div class="admin-business-card ${card.key}">
+          <span>${esc(card.label)}</span>
+          <b>${esc(card.value)}</b>
+          <small>${esc(card.hint)}</small>
+        </div>
+      `).join('');
+    }
+
+    const months = $('#adminAccountingMonths');
+    if (months) {
+      const rows = Array.isArray(data.byMonth) ? data.byMonth : [];
+      months.innerHTML = listRows(rows, row => `
+        <div class="admin-row">
+          <div class="admin-row-main">
+            <b>${esc(row.month)}</b>
+            <small>${Number(row.count) || 0} ventas${row.feesPending ? ` · ${row.feesPending} sin comisión` : ''}</small>
+          </div>
+          <span class="admin-amount">${money(row.grossCents, data.currency)}</span>
+        </div>
+      `, 'Sin ventas todavía.');
+    }
+
+    const methods = $('#adminAccountingMethods');
+    if (methods) {
+      const rows = Array.isArray(data.byMethod) ? data.byMethod : [];
+      methods.innerHTML = listRows(rows, row => `
+        <div class="admin-row">
+          <div class="admin-row-main"><b>${esc(row.name)}</b><small>${Number(row.count) || 0} pagos</small></div>
+          <span class="admin-amount">${money(row.grossCents, data.currency)}</span>
+        </div>
+      `, 'Sin pagos todavía.');
+    }
+
+    const body = $('#adminAccountingBody');
+    if (body) {
+      const rows = Array.isArray(data.orders) ? data.orders : [];
+      body.innerHTML = rows.length ? rows.map(order => `
+        <tr>
+          <td>${esc(fmtDate(order.paidAt))}</td>
+          <td>${esc(order.product)}</td>
+          <td class="num">${money(order.amount, order.currency)}</td>
+          <td class="num">${order.feeCents === null ? '—' : money(order.feeCents, order.currency)}</td>
+          <td class="num">${order.netCents === null ? '—' : money(order.netCents, order.currency)}</td>
+          <td>${esc(order.method || '—')}</td>
+          <td>${esc(order.email || '—')}</td>
+          <td>${order.receiptUrl ? `<a href="${esc(order.receiptUrl)}" target="_blank" rel="noopener">Recibo</a>` : '—'}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="8">Sin pedidos pagados todavía.</td></tr>';
+    }
+    const count = $('#adminAccountingCount');
+    if (count) count.textContent = `${Number(summary.paidCount) || 0} pagados`;
+  }
+
+  async function loadAccounting(force = false) {
+    if (!state.admin) return;
+    if (!force && Date.now() - state.accountingAt < 60_000) return;
+    try {
+      const data = await window.api('/api/admin/accounting');
+      state.accountingAt = Date.now();
+      renderAccounting(data);
+    } catch (error) {
+      const box = $('#adminAccountingCards');
+      if (box) box.innerHTML = `<p class="admin-empty">${esc(error.message || 'No se pudo cargar la contabilidad.')}</p>`;
+    }
+  }
+
+  async function syncAccounting() {
+    const button = $('#adminAccountingSync');
+    const box = $('#adminAccountingStatus');
+    if (button) button.disabled = true;
+    if (box) { box.className = 'form-status'; box.textContent = 'Sincronizando con Stripe…'; }
+    try {
+      const result = await post('/api/admin/accounting/sync', {});
+      if (box) {
+        box.className = 'form-status ok';
+        box.textContent = result.pending
+          ? `Sincronizados ${result.updated || 0}. Quedan ${result.pending} pendientes.`
+          : 'Contabilidad sincronizada con Stripe.';
+      }
+      await loadAccounting(true);
+    } catch (error) {
+      if (box) { box.className = 'form-status error'; box.textContent = error.message || 'No se pudo sincronizar con Stripe.'; }
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function loadTasks(force = false) {
     if (!state.admin) return;
     if (!force && Date.now() - state.tasksAt < 30_000) return;
@@ -291,7 +390,7 @@
       if (!wasAdmin && $('#adminNewUser')) $('#adminNewUser').value = data.user?.username || '';
       $('#adminPasswordEnvNote')?.classList.toggle('hidden', !data.bootstrapConfigured);
       if (Date.now() - state.metricsAt > 60_000) loadMetrics();
-      if (!wasAdmin) loadTasks(true);
+      if (!wasAdmin) { loadTasks(true); loadAccounting(true); }
       return;
     }
 
@@ -521,6 +620,7 @@
     $('#adminRefresh')?.addEventListener('click', () => load(true));
     $('#adminCredentialsForm')?.addEventListener('submit', onCredentialsSubmit);
     $('#adminTaskForm')?.addEventListener('submit', onTaskSubmit);
+    $('#adminAccountingSync')?.addEventListener('click', syncAccounting);
     $('#adminMayaForm')?.addEventListener('submit', onMayaSubmit);
     $('#adminMayaClear')?.addEventListener('click', () => {
       mayaChat = [{ role: 'assistant', text: MAYA_GREETING }];

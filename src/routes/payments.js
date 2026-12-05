@@ -139,6 +139,63 @@ function markOrderPaid(orderId, sessionId) {
   return orders.find(order => (orderId && order.id === orderId) || (sessionId && order.sessionId === sessionId)) || null;
 }
 
+// Completa un pedido pagado con los datos reales de Stripe: método, tarjeta,
+// recibo, comisión y neto. Se guarda en el propio pedido para la contabilidad.
+export async function enrichOrderWithStripe({ orderId = '', sessionId = '', stripe = stripeClient() } = {}) {
+  if (!stripe) return null;
+  const orders = readOrders();
+  const order = orders.find(o => (orderId && o.id === orderId) || (sessionId && o.sessionId === sessionId));
+  if (!order || !order.paid) return null;
+  const checkoutId = sessionId || order.sessionId;
+  if (!checkoutId) return null;
+
+  let session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(checkoutId, {
+      expand: ['payment_intent.latest_charge.balance_transaction']
+    });
+  } catch {
+    try { session = await stripe.checkout.sessions.retrieve(checkoutId); } catch { return null; }
+  }
+
+  const paymentIntent = session.payment_intent && typeof session.payment_intent === 'object' ? session.payment_intent : null;
+  const charge = paymentIntent?.latest_charge && typeof paymentIntent.latest_charge === 'object' ? paymentIntent.latest_charge : null;
+  const card = charge?.payment_method_details?.card || null;
+  const balance = charge?.balance_transaction && typeof charge.balance_transaction === 'object' ? charge.balance_transaction : null;
+  const patch = {
+    paymentMethod: Array.isArray(session.payment_method_types) ? session.payment_method_types.join(', ') : '',
+    paymentStatus: session.payment_status || '',
+    customerName: session.customer_details?.name || '',
+    customerCountry: session.customer_details?.address?.country || '',
+    cardBrand: card?.brand || '',
+    cardLast4: card?.last4 || '',
+    wallet: card?.wallet?.type || '',
+    receiptUrl: charge?.receipt_url || '',
+    stripeFeeCents: Number.isFinite(balance?.fee) ? Number(balance.fee) : null,
+    stripeNetCents: Number.isFinite(balance?.net) ? Number(balance.net) : null,
+    stripeSessionId: session.id || checkoutId,
+    paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : (paymentIntent?.id || ''),
+    stripeSyncedAt: new Date().toISOString()
+  };
+  writeOrders(orders.map(o => (o.id === order.id ? { ...o, ...patch } : o)));
+  return patch;
+}
+
+// Rellena los pedidos pagados antiguos que aún no tengan método/comisión.
+export async function syncPaidOrdersFromStripe({ limit = 50 } = {}) {
+  const stripe = stripeClient();
+  if (!stripe) return { ok: false, reason: 'stripe_not_configured', updated: 0, pending: 0 };
+  const pending = readOrders().filter(o => o && o.paid && o.sessionId && !o.stripeSyncedAt);
+  let updated = 0;
+  for (const order of pending.slice(0, Math.max(1, Math.min(200, Number(limit) || 50)))) {
+    try {
+      const patch = await enrichOrderWithStripe({ orderId: order.id, stripe });
+      if (patch) updated += 1;
+    } catch { /* un pedido no debe bloquear al resto */ }
+  }
+  return { ok: true, updated, pending: Math.max(0, pending.length - updated) };
+}
+
 // Límite sencillo en memoria: evita crear decenas de sesiones de Stripe desde una IP.
 const checkoutHits = new Map();
 function checkoutAllowed(ip) {
@@ -348,6 +405,9 @@ router.get('/session/:id', async (req, res, next) => {
     const order = paid
       ? markOrderPaid(session.client_reference_id, session.id)
       : (readOrders().find(o => o.sessionId === session.id) || readOrders().find(o => o.id === session.client_reference_id) || null);
+    if (paid) {
+      enrichOrderWithStripe({ orderId: order?.id, sessionId: session.id, stripe }).catch(() => {});
+    }
     // El token de los metadatos sobrevive a reinicios del servidor; el pedido en
     // disco no. Sin esto, un cliente que paga y vuelve tras un despliegue se
     // encontraría con que su informe no existe.
@@ -433,6 +493,7 @@ router.post('/webhook', (req, res) => {
       }
     } else if (session.payment_status === 'paid') {
       markOrderPaid(session.client_reference_id, session.id);
+      enrichOrderWithStripe({ orderId: session.client_reference_id, sessionId: session.id, stripe }).catch(() => {});
     }
   }
 

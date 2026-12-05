@@ -8,6 +8,7 @@ import {
   errorStats, listTasks, createTask, updateTaskStatus
 } from '../lib/forum_db.js';
 import { getGA4Data } from '../lib/ga4_api.js';
+import { syncPaidOrdersFromStripe } from './payments.js';
 import { callAI } from '../lib/ai_provider.js';
 
 const router = express.Router();
@@ -111,13 +112,106 @@ function ordersPath() {
   return custom ? path.resolve(custom) : path.join(DATA_DIR, 'orders.json');
 }
 
-function paidOrders() {
+function allOrders() {
   try {
     const orders = JSON.parse(fs.readFileSync(ordersPath(), 'utf8'));
-    return Array.isArray(orders) ? orders.filter(order => order && order.paid === true) : [];
+    return Array.isArray(orders) ? orders : [];
   } catch {
     return [];
   }
+}
+
+function paidOrders() {
+  return allOrders().filter(order => order && order.paid === true);
+}
+
+function numOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function orderProduct(order) {
+  const report = order.report || {};
+  const vehicle = report.vehicle || report.coche || {};
+  const label = `${vehicle.brand || vehicle.marca || report.brand || ''} ${vehicle.model || vehicle.modelo || report.model || ''}`.trim();
+  return label || String(process.env.REPORT_PRODUCT_NAME || 'Informe técnico PRO');
+}
+
+function paymentLabel(order) {
+  const method = String(order.paymentMethod || (order.sessionId ? 'Stripe' : 'No registrado')).trim();
+  const card = order.cardBrand ? `${order.cardBrand}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''}` : '';
+  const wallet = order.wallet ? ` (${String(order.wallet).replace(/_/g, ' ')})` : '';
+  return `${method}${card ? ` · ${card}` : ''}${wallet}`;
+}
+
+function buildAccounting() {
+  const all = allOrders();
+  const paid = all.filter(order => order && order.paid === true);
+  const currency = String(process.env.REPORT_CURRENCY || paid[0]?.currency || 'eur').toLowerCase();
+  const orders = paid
+    .slice()
+    .sort((a, b) => new Date(b.paidAt || b.createdAt || 0) - new Date(a.paidAt || a.createdAt || 0))
+    .map(order => ({
+      id: String(order.id || ''),
+      paidAt: order.paidAt || order.createdAt || null,
+      createdAt: order.createdAt || null,
+      product: orderProduct(order),
+      amount: Number(order.amount) || 0,
+      currency: String(order.currency || currency).toLowerCase(),
+      email: String(order.email || ''),
+      customerName: String(order.customerName || ''),
+      country: String(order.customerCountry || ''),
+      method: paymentLabel(order),
+      paymentMethod: String(order.paymentMethod || ''),
+      cardBrand: String(order.cardBrand || ''),
+      cardLast4: String(order.cardLast4 || ''),
+      wallet: String(order.wallet || ''),
+      receiptUrl: String(order.receiptUrl || ''),
+      feeCents: numOrNull(order.stripeFeeCents),
+      netCents: numOrNull(order.stripeNetCents),
+      sessionId: String(order.sessionId || '')
+    }));
+
+  const grossCents = orders.reduce((sum, order) => sum + order.amount, 0);
+  const feeCents = orders.reduce((sum, order) => sum + (order.feeCents || 0), 0);
+  const feesPending = orders.filter(order => order.feeCents === null).length;
+  const months = new Map();
+  const methods = new Map();
+  for (const order of orders) {
+    const month = String(order.paidAt || order.createdAt || '').slice(0, 7) || 'sin fecha';
+    const monthRow = months.get(month) || { month, count: 0, grossCents: 0, feeCents: 0, feesPending: 0 };
+    monthRow.count += 1;
+    monthRow.grossCents += order.amount;
+    if (order.feeCents === null) monthRow.feesPending += 1;
+    else monthRow.feeCents += order.feeCents;
+    months.set(month, monthRow);
+
+    const methodKey = order.method || 'No registrado';
+    const methodRow = methods.get(methodKey) || { name: methodKey, count: 0, grossCents: 0 };
+    methodRow.count += 1;
+    methodRow.grossCents += order.amount;
+    methods.set(methodKey, methodRow);
+  }
+
+  return {
+    updatedAt: new Date().toISOString(),
+    currency,
+    summary: {
+      paidCount: orders.length,
+      pendingCount: all.filter(order => order && !order.paid).length,
+      grossCents,
+      feeCents,
+      netCents: grossCents - feeCents,
+      feesPending,
+      avgCents: orders.length ? Math.round(grossCents / orders.length) : 0,
+      firstPaidAt: orders.at(-1)?.paidAt || null,
+      lastPaidAt: orders[0]?.paidAt || null
+    },
+    byMonth: [...months.values()].sort((a, b) => b.month.localeCompare(a.month)),
+    byMethod: [...methods.values()].sort((a, b) => b.grossCents - a.grossCents),
+    orders
+  };
 }
 
 function maskEmail(value) {
@@ -282,6 +376,56 @@ router.get('/metrics', requireAdmin, async (_req, res) => {
 
 // Mesa de encargos: el administrador apunta lo que quieren los agentes. No se
 // ejecuta código desde la web; los agentes lo recogen en una sesión de trabajo.
+router.get('/accounting', requireAdmin, (_req, res) => {
+  res.json(buildAccounting());
+});
+
+// CSV para contabilidad: separador ; y BOM para que Excel en español lo abra bien.
+router.get('/accounting.csv', requireAdmin, (_req, res) => {
+  const data = buildAccounting();
+  const cell = value => {
+    let text = String(value ?? '');
+    // Evita que una hoja de cálculo interprete un dato como fórmula.
+    if (/^[=+\-@]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const money = cents => (cents === null || cents === undefined ? '' : (Number(cents) / 100).toFixed(2).replace('.', ','));
+  const headers = ['fecha_pago', 'pedido', 'producto', 'importe', 'moneda', 'comision_stripe', 'neto', 'metodo', 'tarjeta', 'email', 'cliente', 'pais', 'recibo', 'sesion_stripe'];
+  const rows = data.orders.map(order => [
+    order.paidAt || '',
+    order.id,
+    order.product,
+    money(order.amount),
+    order.currency,
+    money(order.feeCents),
+    money(order.netCents),
+    order.method,
+    order.cardBrand ? `${order.cardBrand} ${order.cardLast4}`.trim() : '',
+    order.email,
+    order.customerName,
+    order.country,
+    order.receiptUrl,
+    order.sessionId
+  ]);
+  const csv = `\uFEFF${[headers, ...rows].map(row => row.map(cell).join(';')).join('\r\n')}`;
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="contabilidad.csv"');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(csv);
+});
+
+router.post('/accounting/sync', requireAdmin, limited('admin-accounting-sync', 6, 5 * 60 * 1000), async (_req, res) => {
+  try {
+    const result = await syncPaidOrdersFromStripe();
+    if (!result.ok) {
+      return res.status(503).json({ error: 'Stripe no está configurado en el servidor; no se pueden traer comisiones ni métodos de pago.' });
+    }
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ error: error.message || 'No se pudo sincronizar con Stripe.' });
+  }
+});
+
 router.get('/tasks', requireAdmin, (_req, res) => {
   res.json({ items: listTasks(50) });
 });

@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="/css/aurora.css?v=20261119a">
   <link rel="stylesheet" href="/css/halo.css?v=20261120b">
   <link rel="stylesheet" href="/css/ruta.css?v=20261129a6">
-  <link rel="stylesheet" href="/css/admin.css?v=20261205a1">
+  <link rel="stylesheet" href="/css/admin.css?v=20261205a2">
   <link rel="stylesheet" href="/css/centinela.css?v=20261130a1">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261122c">
   <link rel="stylesheet" href="/css/movil-ligero.css?v=20261121a">
@@ -2570,6 +2570,51 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </div>
       </div>
 
+      <div class="panel admin-accounting">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow"><i></i> CONTABILIDAD</span>
+            <h3>Dinero real cobrado</h3>
+            <p class="muted">Solo pedidos pagados. La comisión y el neto salen de Stripe cuando el pedido está sincronizado.</p>
+          </div>
+          <div class="admin-maya-actions">
+            <button id="adminAccountingSync" class="btn ghost sm" type="button"><svg class="ic"><use href="#i-refresh"></use></svg> Sincronizar con Stripe</button>
+            <a id="adminAccountingCsv" class="btn ghost sm" href="/api/admin/accounting.csv" download>Descargar CSV</a>
+          </div>
+        </div>
+        <div id="adminAccountingCards" class="admin-business-grid" aria-live="polite">
+          <p class="admin-empty">Cargando contabilidad…</p>
+        </div>
+        <div id="adminAccountingStatus" class="form-status" role="status" aria-live="polite"></div>
+        <div class="admin-split">
+          <div>
+            <h4>Por mes</h4>
+            <div id="adminAccountingMonths" class="admin-list"><p class="admin-empty">Sin ventas.</p></div>
+          </div>
+          <div>
+            <h4>Métodos de pago</h4>
+            <div id="adminAccountingMethods" class="admin-list"><p class="admin-empty">Sin ventas.</p></div>
+          </div>
+        </div>
+        <div class="admin-subhead">
+          <h4>Todos los pedidos pagados</h4>
+          <span id="adminAccountingCount" class="tag">0 pagados</span>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Fecha</th><th>Producto</th><th>Importe</th><th>Comisión</th><th>Neto</th><th>Pago</th><th>Email</th><th>Recibo</th>
+              </tr>
+            </thead>
+            <tbody id="adminAccountingBody">
+              <tr><td colspan="8">Cargando pedidos…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="admin-footnote">Neto = cobrado − comisión de Stripe. No incluye costes de producto ni IVA desglosado: esos datos no están registrados.</p>
+      </div>
+
       <div class="panel admin-visits">
         <div class="panel-head">
           <div>
@@ -2816,7 +2861,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/scan.js?v=20261122a"></script>
 <script src="/js/garage.js?v=20261122b"></script>
 <script src="/js/testigos.js?v=20261120b"></script>
-<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a4"></script>
+<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a5"></script>
 <script>
 (function () {
   // Glow interactivo: sigue el cursor en tarjetas y paneles.
