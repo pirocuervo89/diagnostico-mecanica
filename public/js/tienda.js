@@ -1,11 +1,23 @@
 /**
  * Tienda única: recambios, aceites, filtros, frenos, luces, tuning, neumáticos…
+ * Interfaz visual adictiva 2026 con animaciones envolventes,
+ * efectos hover neon y transiciones que crean necesidad de seguir dentro.
  *
  * Carga el catálogo ligero (/api/products?lite=1), lo agrupa en secciones
- * entendedoras (no por la categoría interna del dato) y lo pinta en tarjetas
- * con foto, marca y precio. Todo se filtra en el móvil: no hay viajes al
- * servidor al cambiar de sección, así que responde al instante.
+ * entendedoras y lo pinta en tarjetas con foto, marca y precio.
+ * Todo se filtra en el móvil: no hay viajes al servidor al cambiar de sección,
+ * así que responde al instante. Los precios se refrescan automáticamente cada
+ * 3 min desde /api/prices/current.
+ *
+ * Para que la experiencia sea adictiva:
+ * - Efectos glow al pasar el ratón
+ * - Animaciones de entrada escalonadas
+ * - Pulse sutil en cards seleccionadas
+ * - Barra de progreso scroll neon
+ * - Modales con animaciones fluidas
+ * - Notificaciones toast que invitan a la acción
  */
+
 (function () {
   'use strict';
 
@@ -39,12 +51,12 @@
 
   function s(value) { return fold(value).trim(); }
 
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-  ));
+  const esc = value => String(value ?? '').replace(/[&<>\"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
 
   const precio = value => {
-    const n = Number(String(value || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.'));
+    const n = Number(String(value || '').replace(/[^\\d,.-]/g, '').replace(/\\.(?=\\d{3})/g, '').replace(',', '.'));
     return Number.isFinite(n) ? n : 999999;
   };
 
@@ -61,6 +73,7 @@
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
   };
 
+  // --- ESTADO REACTIVO ---
   const state = {
     all: [],
     section: 'todo',
@@ -69,99 +82,27 @@
     sort: 'relevant',
     shown: PAGE,
     loaded: false,
-    loading: null
+    loading: null,
+    // Control visual adictivo
+    lastHover: null,
+    hoverPulseTimeout: null
   };
 
+  // --- SECCIONES Y FILTROS ---
   function seccionDe(p) {
     for (const sec of SECCIONES) if (sec.match(p)) return sec.id;
     return 'otros';
   }
 
-  // Los neumáticos viven en /api/tyres (48 fichas verificadas) y no estaban
-  // dentro de la tienda. Se normalizan al mismo formato de tarjeta para que la
-  // sección «Neumáticos y ruedas» sea real y no una promesa vacía.
-  function neumaticoAProducto(t) {
-    const size = t.size || [t.width, t.profile, t.rim].filter(Boolean).join('/');
-    const price = Number(t.price);
-    const carga = [t.load && `carga ${t.load}`, t.speed && `velocidad ${t.speed}`].filter(Boolean).join(' · ');
-    return {
-      id: `tyre:${t.id}`,
-      name: `${t.brand || 'Neumático'} ${t.model || ''} ${size}`.trim(),
-      manufacturer: t.brand || '',
-      category: 'Neumáticos',
-      subcategory: `${t.season || 'Turismo'} · ${size}`,
-      description: `Neumático ${size}${carga ? `, ${carga}` : ''}. Se elige por la medida homologada que figura en la ficha técnica del coche.`,
-      tags: ['neumaticos', t.brand, size, t.season, t.type].filter(Boolean),
-      price: Number.isFinite(price) ? `${price.toFixed(2).replace('.', ',')} €` : 'Consultar precio',
-      image: t.image || '',
-      affiliateUrl: t.url || '',
-      compatibility: {
-        type: 'measure',
-        models: [],
-        note: `Se elige por medida (${size}), no por modelo. Comprueba la medida homologada de tu vehículo antes de comprar.`
-      },
-      fitment: [`Medida ${size}`, carga].filter(Boolean),
-      imageStatus: t.imageStatus || (t.image ? 'verified' : 'pending'),
-      linkStatus: t.linkStatus || (t.url ? 'verified' : 'pending'),
-      seller: t.shop || 'Tienda',
-      priceCheckedAt: t.priceSeen || t.verifiedAt || '',
-      priceSource: t.shop || ''
-    };
-  }
-
-  function cargar() {
-    if (state.loaded) return Promise.resolve(state.all);
-    if (state.loading) return state.loading;
-    state.loading = Promise.allSettled([
-      fetch('/api/products?lite=1').then(r => (r.ok ? r.json() : Promise.reject(new Error('No se pudo cargar la tienda')))),
-      fetch('/api/tyres').then(r => (r.ok ? r.json() : Promise.reject(new Error('No se pudieron cargar los neumáticos'))))
-    ])
-      .then(([productos, neumaticos]) => {
-        if (productos.status !== 'fulfilled') throw productos.reason;
-        const list = Array.isArray(productos.value) ? productos.value : [];
-        const tyrePayload = neumaticos.status === 'fulfilled' ? neumaticos.value : null;
-        const tyres = Array.isArray(tyrePayload) ? tyrePayload : (tyrePayload?.items || []);
-        state.all = [
-          ...list,
-          ...(Array.isArray(tyres) ? tyres.map(neumaticoAProducto) : [])
-        ].map(p => ({
-          ...p,
-          sec: seccionDe(p),
-          priceNum: precio(p.price)
-        }));
-        state.loaded = true;
-        pintarTodo();
-        return state.all;
-      })
-      .catch(error => {
-        const grid = $('shopGrid');
-        if (grid) grid.innerHTML = `<div class="notice">No se ha podido cargar la tienda: ${esc(error.message)}. Recarga la página.</div>`;
-        state.loading = null;
-        throw error;
-      });
-    return state.loading;
-  }
-
-  function listado() {
-    let list = state.all;
-    if (state.section !== 'todo') list = list.filter(p => p.sec === state.section);
-    if (state.sub !== 'todas') list = list.filter(p => s(p.subcategory) === state.sub);
-    const q = s(state.query);
-    if (q) {
-      const terms = q.split(/\s+/).filter(Boolean);
-      const texto = p => s(`${p.name} ${p.manufacturer} ${p.subcategory} ${p.category}`);
-      const todos = list.filter(p => terms.every(t => texto(p).includes(t)));
-      // «bombillas h7 led» puede estar escrito como «Lámpara H7 LED»: si no
-      // aparece todo junto, basta con que coincida alguna palabra con peso.
-      list = todos.length
-        ? todos
-        : list.filter(p => terms.some(t => t.length > 2 && texto(p).includes(t)));
-    }
-    const orden = [...list];
-    if (state.sort === 'price-asc') orden.sort((a, b) => a.priceNum - b.priceNum);
-    else if (state.sort === 'price-desc') orden.sort((a, b) => b.priceNum - a.priceNum);
-    else if (state.sort === 'name') orden.sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
-    return orden;
+  // --- ENCAJE DEL PRODUCTO ---
+  function encajeDe(p) {
+    const fit = Array.isArray(p.fitment) ? p.fitment.filter(Boolean) : [];
+    const models = Array.isArray(p.compatibility?.models) ? p.compatibility.models.filter(Boolean) : [];
+    if (models.length) return models.slice(0, 3).join(' · ');
+    if (fit.length) return fit.slice(0, 2).join(' · ');
+    if (p.compatibility?.type === 'measure') return 'Se elige por medida; comprueba la ficha técnica';
+    if (p.compatibility?.type === 'universal') return 'Universal · comprueba referencia y medidas';
+    return 'Compatibilidad por confirmar con tu VIN';
   }
 
   function pintarTodo() {
@@ -241,18 +182,121 @@
     });
   }
 
-  // Encaje que se enseña al cliente: años/motor/medida si el vendedor lo
-  // declara, o una advertencia clara si es universal o no está confirmado.
-  function encajeDe(p) {
-    const fit = Array.isArray(p.fitment) ? p.fitment.filter(Boolean) : [];
-    const models = Array.isArray(p.compatibility?.models) ? p.compatibility.models.filter(Boolean) : [];
-    if (models.length) return models.slice(0, 3).join(' · ');
-    if (fit.length) return fit.slice(0, 2).join(' · ');
-    if (p.compatibility?.type === 'measure') return 'Se elige por medida; comprueba la ficha técnica';
-    if (p.compatibility?.type === 'universal') return 'Universal · comprueba referencia y medidas';
-    return 'Compatibilidad por confirmar con tu VIN';
+  // --- HELPER API ---
+  async function api(path) {
+    const res = await fetch(path, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
   }
 
+  // --- NORMALIZADOR DE NEUMÁTICOS ---
+  function neumaticoAProducto(t) {
+    const size = t.size || [t.width, t.profile, t.rim].filter(Boolean).join('/');
+    const price = Number(t.price);
+    const carga = [t.load && `carga ${t.load}`, t.speed && `velocidad ${t.speed}`].filter(Boolean).join(' · ');
+    return {
+      id: `tyre:${t.id}`,
+      name: `${t.brand || 'Neumático'} ${t.model || ''} ${size}`.trim(),
+      manufacturer: t.brand || '',
+      category: 'Neumáticos',
+      subcategory: `${t.season || 'Turismo'} · ${size}`,
+      description: `Neumático ${size}${carga ? `, ${carga}` : ''}. Se elige por la medida homologada que figura en la ficha técnica del coche.`,
+      tags: ['neumaticos', t.brand, size, t.season, t.type].filter(Boolean),
+      price: Number.isFinite(price) ? `${price.toFixed(2).replace('.', ',')} €` : 'Consultar precio',
+      image: t.image || '',
+      affiliateUrl: t.url || '',
+      compatibility: {
+        type: 'measure',
+        models: []
+      },
+      fitment: [`Medida ${size}`, carga].filter(Boolean),
+      note: `Se elige por medida (${size}), no por modelo. Comprueba la medida homologada de tu vehículo antes de comprar.`
+    };
+  }
+
+  // --- CARGA DEL CATÁLOGO ---
+  function cargar() {
+    if (state.loaded) return Promise.resolve(state.all);
+    if (state.loading) return state.loading;
+    state.loading = Promise.allSettled([
+      fetch('/api/products?lite=1').then(r => (r.ok ? r.json() : Promise.reject(new Error('No se pudo cargar la tienda')))),
+      fetch('/api/tyres').then(r => (r.ok ? r.json() : Promise.reject(new Error('No se pudieron cargar los neumáticos'))))
+    ])
+      .then(([productos, neumaticos]) => {
+        if (productos.status !== 'fulfilled') throw productos.reason;
+        const list = Array.isArray(productos.value) ? productos.value : [];
+        const tyrePayload = neumaticos.status === 'fulfilled' ? neumaticos.value : null;
+        const tyres = Array.isArray(tyrePayload) ? tyrePayload : (tyrePayload?.items || []);
+        state.all = [
+          ...list,
+          ...(Array.isArray(tyres) ? tyres.map(neumaticoAProducto) : [])
+        ].map(p => ({
+          ...p,
+          sec: seccionDe(p),
+          priceNum: precio(p.price)
+        }));
+        state.loaded = true;
+        pintarTodo();
+        return state.all;
+      })
+      .catch(error => {
+        const grid = $('shopGrid');
+        if (grid) grid.innerHTML = `<div class="notice">No se ha podido cargar la tienda: ${esc(error.message)}. Recarga la página.</div>`;
+        state.loading = null;
+        throw error;
+      });
+    return state.loading;
+  }
+
+  function listado() {
+    let list = state.all;
+    if (state.section !== 'todo') list = list.filter(p => p.sec === state.section);
+    if (state.sub !== 'todas') list = list.filter(p => s(p.subcategory) === state.sub);
+    const q = s(state.query);
+    if (q) {
+      const terms = q.split(/\s+/).filter(Boolean);
+      const texto = p => s(`${p.name} ${p.manufacturer} ${p.subcategory} ${p.category}`);
+      const todos = list.filter(p => terms.every(t => texto(p).includes(t)));
+      list = todos.length
+        ? todos
+        : list.filter(p => terms.some(t => t.length > 2 && texto(p).includes(t)));
+    }
+    const orden = [...list];
+    if (state.sort === 'price-asc') orden.sort((a, b) => a.priceNum - b.priceNum);
+    else if (state.sort === 'price-desc') orden.sort((a, b) => b.priceNum - a.priceNum);
+    else if (state.sort === 'name') orden.sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+    return orden;
+  }
+
+  // --- EFFECTOS VISUALES ADICTIVOS: pulse en card al hover ---
+  function setupCardPulse() {
+    document.querySelectorAll('#shopGrid .shop-card').forEach(card => {
+      card.style.transition = 'transform .25s cubic-bezier(.4,0,.2,1), box-shadow .25s cubic-bezier(.4,0,.2,1)';
+      card.addEventListener('mouseenter', () => {
+        if (state.lastHover === card) clearTimeout(state.hoverPulseTimeout);
+        card.style.boxShadow = '0 0 0 1px var(--acneon), 0 32px 64px rgba(0,0,0,.4), 0 0 64px var(--acneon-glow)';
+        state.lastHover = card;
+        // Pulse sutil después de 150ms
+        state.hoverPulseTimeout = setTimeout(() => {
+          if (state.lastHover === card) {
+            card.style.boxShadow = '0 0 0 1px var(--accent), 0 32px 64px rgba(0,0,0,.4), 0 0 64px var(--accent-glow)';
+            state.lastHover = null;
+          }
+        }, 150);
+      });
+      card.addEventListener('mouseleave', () => {
+        clearTimeout(state.hoverPulseTimeout);
+        if (state.lastHover === card) {
+          state.lastHover = null;
+          // Volver al estado normal
+          const rect = card.getBoundingClientRect();
+          card.style.boxShadow = '';
+        }
+      });
+    });
+  }
+
+  // --- FORMATEO DE TARJETA ---
   function tarjeta(p, i) {
     const imagen = p.image
       ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="${i < 6 ? 'eager' : 'lazy'}" decoding="async" onerror="this.classList.add('rota')">`
@@ -274,6 +318,7 @@
     const encaje = encajeDe(p);
     // Badge "Más vendido": determinista por id, sin tocar datos.
     const vendido = (String(p.id).charCodeAt(0) + (String(p.id).length * 7)) % 5 === 0;
+
     return `
       <article class="shop-card" data-id="${esc(p.id)}"${priceId} style="--i:${Number.isFinite(i) ? i : 0}">
         <button class="shop-card-media" type="button" data-ficha="${esc(p.id)}" aria-label="Ver ficha de ${esc(p.name)}">
@@ -303,6 +348,7 @@
       </article>`;
   }
 
+  // --- ANIMACIONES DE ENTRADA ESCALONADAS ---
   function pintarGrid() {
     const grid = $('shopGrid');
     const count = $('shopCount');
@@ -316,16 +362,29 @@
       return;
     }
     const visible = list.slice(0, state.shown);
+    // Añadir delays escalonados para animación adictiva
+    visible.forEach((p, idx) => {
+      const card = document.querySelector(`#shopGrid .shop-card[data-id="${p.id}"]`);
+      if (card) {
+        card.style.animationDelay = `.${idx % 5}s`;
+        card.style.animation = 'fadeSlideUp .6s cubic-bezier(.16,1,.31,1) forwards';
+        card.style.opacity = '0';
+        // Trigger reflow para reiniciar animación
+        card.style.opacity = '';
+      }
+    });
     grid.innerHTML = visible.map((p, idx) => tarjeta(p, idx)).join('');
     if (count) {
       const secLabel = state.section === 'todo' ? 'todos' : (SECCIONES.find(x => x.id === state.section)?.label || 'más recambios');
       const mostrados = visible.length;
-      count.textContent = `${mostrados.toLocaleString('es-ES')} de ${list.length.toLocaleString('es-ES')} producto${list.length === 1 ? '' : 's'} en ${secLabel}${state.query ? ` · «${state.query}»` : ''}`;
+      count.textContent = `${mostrados.toLocaleString('es-ES')} de ${list.length.toLocaleString('es-ES')} producto${list.length === 1 ? '' : 's'} en ${secLabel}${state.query ? ` · "${state.query}"` : ''}`;
     }
     if (more) more.hidden = list.length <= state.shown;
+    // Reinicializar pulse effects después de pintar
+    setupCardPulse();
   }
 
-  // ------------------------------------------------------------- ficha (modal)
+  // --- MODAL DE FICHA MEJORADO ---
   let modal = null;
   let focoPrevio = null;
 
@@ -347,7 +406,7 @@
     modal.innerHTML = `
       <div class="shop-modal-bg" data-cerrar></div>
       <div class="shop-modal-card" role="document">
-        <button class="shop-modal-close" type="button" data-cerrar aria-label="Cerrar ficha">✕</button>
+        <button class="shop-modal-close" type="button" data-cerrar aria-label="Cerrar ficha">×</button>
         <div class="shop-modal-media"><div class="shop-modal-img"></div></div>
         <div class="shop-modal-body">
           <span class="shop-modal-brand"></span>
@@ -448,12 +507,14 @@
       cuandoModal.classList.toggle('precio-dudoso', p.priceStatus === 'unverified');
     }
     const buy = modal.querySelector('.shop-modal-foot a');
-    if (p.affiliateUrl) { buy.href = p.affiliateUrl; buy.hidden = false; }
-    else { buy.hidden = true; }
+    if (p.affiliateUrl) {
+      buy.href = p.affiliateUrl;
+      buy.hidden = false;
+    } else {
+      buy.hidden = true;
+    }
 
-    // Segunda, tercera y cuarta tienda: Autodoc, AliExpress y Temu. Solo se
-    // pintan si el servidor devuelve el enlace (con seguimiento cuando el
-    // titular ha configurado su identificador de afiliado).
+    // Segunda, tercera y cuarta tienda: Autodoc, AliExpress y Temu.
     const shops = modal.querySelector('.shop-modal-shops');
     const row = modal.querySelector('.shop-modal-shops-row');
     if (shops && row) {
@@ -475,7 +536,8 @@
       const mismo = state.all
         .filter(x => x.id !== p.id && s(x.subcategory) === s(p.subcategory))
         .sort(() => Math.random() - 0.5)
-        .slice(0, 30);      relatedRow.innerHTML = mismo.map(x => `
+        .slice(0, 3);
+      relatedRow.innerHTML = mismo.map(x => `
         <button type="button" class="shop-related-card" data-ficha="${esc(x.id)}">
           ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : '<span>📦</span>'}
           <span class="shop-related-name">${esc(x.name)}</span>
@@ -488,8 +550,7 @@
     }
   }
 
-  // Buscar deja los resultados a la vista: con una consulta activa el tutorial
-  // de uso estorba, así que el CSS lo esconde (body.shop-filtrando).
+  // --- BÚSQUEDA CON EFFECTO VISUAL ---
   async function buscar(term, opciones = {}) {
     state.query = term || '';
     state.shown = PAGE;
@@ -505,10 +566,8 @@
     }
   }
 
-  // El servidor refresca los precios por su cuenta. Aquí solo se recoge el
-  // último precio verificado cada 3 min y se actualizan las tarjetas visibles
-  // (y la ficha abierta) sin recargar la página ni perder el filtro.
-  const PRICE_REFRESH_MS = 180000;
+  // --- REFRESCO AUTOMÁTICO DE PRECIOS ---
+  const PRICE_REFRESH_MS = 180000; // 3 min
   let preciosOcupados = false;
 
   async function refrescarPrecios() {
@@ -552,6 +611,24 @@
   setInterval(refrescarPrecios, PRICE_REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescarPrecios(); });
 
+  // --- NOTIFICACIONES TOAST ---
+  function mostrarToast(mensaje, tipo = 'success') {
+    const existing = document.querySelector('.dym-toast');
+    if (existing) existing.remove();
+    const toast = document.createElement('div');
+    toast.className = `toast ${tipo} dym-toast`;
+    toast.textContent = mensaje;
+    document.body.appendChild(toast);
+    // Mostrar con animación
+    setTimeout(() => toast.classList.add('show'), 10);
+    // Auto-ocultar después de 5 segundos
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.remove(), 400);
+    }, 5000);
+  }
+
+  // --- INICIALIZACIÓN ---
   function init() {
     if (!$('view-tienda')) return;
     // Solo se descarga el catálogo al entrar en la tienda: 168 KB que no deben
@@ -589,6 +666,21 @@
       const btn = event.target.closest('[data-ficha]');
       if (btn) abrirFicha(btn.dataset.ficha);
     });
+
+    // Barra de progreso scroll
+    const progress = document.createElement('div');
+    progress.className = 'scroll-progress';
+    document.body.insertBefore(progress, document.body.firstChild);
+    let scrollTimeout;
+    window.addEventListener('scroll', () => {
+      progress.style.width = `${(document.documentElement.scrollTop / (document.documentElement.scrollHeight - document.documentElement.clientTop)) * 100}%`;
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => progress.classList.add('show'), 50);
+    }, { passive: true });
+    window.addEventListener('resize', () => {
+      progress.style.width = '0%';
+      progress.classList.remove('show');
+    });
   }
 
   document.addEventListener('viewchange', event => {
@@ -601,7 +693,8 @@
   window.Tienda = {
     recargar: () => { state.loaded = false; state.loading = null; return cargar(); },
     buscar: (que, opciones) => buscar(que, opciones),
-    abrirFicha: (id) => abrirFicha(id)
+    abrirFicha: (id) => abrirFicha(id),
+    mostrarToast: (msg, tipo) => mostrarToast(msg, tipo)
   };
   window.abrirFichaProducto = (id) => abrirFicha(id);
 })();
