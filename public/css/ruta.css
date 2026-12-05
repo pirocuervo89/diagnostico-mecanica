@@ -4115,6 +4115,126 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   }
 }
 
+/* GPS Icon Animations and Automatic Alerts */
+
+/* Moving GPS signal icon */
+#rutaGps.animating {
+  animation: gpsSignalPulse 1.5s ease infinite;
+}
+@keyframes gpsSignalPulse {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  50% { opacity: .7; transform: scale(1.2) rotate(180deg); }
+}
+
+/* Moving compass needle with glow */
+.ruta-brujula .ruta-aguja {
+  transition: transform .1s cubic-bezier(.4, 0, .2, 1);
+  box-shadow: 0 0 20px rgba(56, 225, 255, .8),
+              0 0 40px rgba(56, 225, 255, .4);
+}
+
+/* Automatic route alert boxes */
+.ruta-alerta-auto {
+  position: absolute;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ff6b35, #f8fafc);
+  border: 1px solid #ff6b35;
+  color: #0e1a2b;
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow: 0 4px 20px rgba(255, 107, 53, .3);
+  animation: alertSlideIn .4s ease, alertPulse 2s ease infinite;
+  min-width: 180px;
+  z-index: 2000;
+  backdrop-filter: blur(10px);
+}
+@keyframes alertSlideIn {
+  from { opacity: 0; transform: translateY(-20px) translateX(-20px); }
+  to { opacity: 1; transform: translateY(0) translateX(0); }
+}
+@keyframes alertPulse {
+  0%, 100% { box-shadow: 0 4px 20px rgba(255, 107, 53, .3); }
+  50% { box-shadow: 0 4px 30px rgba(255, 107, 53, .5); }
+}
+
+/* Moving route preview dots */
+.ruta-ruta-preview .ruta-punto-preview {
+  animation: puntoMove 2s ease-in-out infinite;
+}
+@keyframes puntoMove {
+  0%, 100% { opacity: 1; transform: translateX(0) scale(1); }
+  50% { opacity: .5; transform: translateX(20px) scale(1.2); }
+}
+
+/* Speed indicator neon bars */
+.ruta-speed-bars > span {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: linear-gradient(135deg, #38e1ff, #2acee1);
+  border-radius: 50%;
+  margin: 0 2px;
+  box-shadow: 0 0 10px rgba(56, 225, 255, .5);
+  animation: speedBars  .3s ease infinite;
+}
+@keyframes speedBars {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .6; transform: scale(1.3); }
+}
+
+/* Arrival card with neon border */
+.ruta-llegada-card {
+  border: 1px solid rgba(56, 225, 255, .5);
+  border-radius: 16px;
+  padding: 20px;
+  background: rgba(4, 9, 16, .8);
+  backdrop-filter: blur(10px);
+  animation: llegadaEntrada .6s cubic-bezier(.23, 1, .32, 1) forwards;
+  opacity: 0;
+  box-shadow: 0 0 40px rgba(56, 225, 255, .2);
+}
+@keyframes llegadaEntrada {
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Traffic congestion neon warning */
+.ruta-trafico-congest .ruta-fab-trafico::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: #f97316;
+  animation: traficoPulse 1s ease infinite;
+  z-index: -1;
+}
+@keyframes traficoPulse {
+  0%, 100% { opacity: .4; }
+  50% { opacity: .8; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  #rutaGps.animating, 
+  .ruta-alerta-auto, 
+  .ruta-ruta-preview .ruta-punto-preview, 
+  .ruta-speed-bars > span, 
+  .ruta-trafico-congest .ruta-fab-trafico::after,
+  .ruta-llegada-card {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ruta-brujula .ruta-aguja {
+    box-shadow: none;
+  }
+}
+
+/* GPS status glow on button */
+#rutaGps.precision-bueno::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: linear-gradient(135deg, #22c55e, #1a1a35); z-index: -1; animation: buenoPulse 2s ease infinite; }
+#rutaGps.precision-mal::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: linear-gradient(135deg, #ff6b35, #1a1a35); z-index: -1; animation: maloPulse 2s ease infinite; }
+@keyframes buenoPulse { 0%, 100% { opacity: .3; } 50% { opacity: .6; } }
+@keyframes maloPulse { 0%, 100% { opacity: .5; } 50% { opacity: .8; } }
+
 /* Resumen de llegada: sustituye al panel de inicio cuando termina la ruta. */
 .ruta-llegada {
   display: grid;

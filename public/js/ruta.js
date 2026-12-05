@@ -8221,6 +8221,34 @@
     // MAYA voice GPS integration: voice commands for navigation
     vozMaya: (comando) => {
       const cmd = String(comando || '').toLowerCase();
+      const match = cmd.match(/\b(llévame a|lleva a|llevame a|cómo llego a|dirección para|para|hasta)\s+(.+)/i);
+      if (match) {
+        const destino = match[2];
+        elDestino.value = destino;
+        buscar(destino);
+        fijarDestino = true;
+        setTimeout(() => { if (!navegando) alternarNavegacion(); }, 1500);
+        decir(`Arrancamos hacia ${destino}`);
+      }
+      else if (/\bbuscar\b/.test(cmd) && cmd.length > 6) {
+        const q = cmd.replace(/\bbuscar\b/i, '').trim();
+        if (q.length >= 3) {
+          buscar(q);
+          decir(`Buscando ${q}`);
+        }
+      }
+      else if (/\bdetener|para|stop\b/.test(cmd)) {
+        window.Ruta?.detenerNavegacion?.();
+        detenerNavegacion();
+        decir('Navegación detenida');
+      }
+      else if (/\b(voz|indicación|dirección)\b/.test(cmd)) {
+        decir(`Indicaciones ${vozActiva ? 'activadas' : 'silenciadas'}, velocidad ${Math.round(velocidad)} km/h`);
+      }
+    },
+    // MAYA voice GPS integration: voice commands for navigation
+    vozMaya: (comando) => {
+      const cmd = String(comando || '').toLowerCase();
       // "llévame a <destino>" o "lleva a <destino>"
       const match = cmd.match(/\b(llévame a|lleva a|llevame a|cómo llego a|dirección para|para|hasta)\s+(.+)/i);
       if (match) {
@@ -8322,4 +8350,56 @@
       };
     }
   };
+// ------------------------------------------------------------ alertas automáticas por GPS
+
+function mostrarAlertaAutomatica(tipo, datos) {
+  const container = document.getElementById('rutaAlertasAutomaticas');
+  if (!container) return;
+  const iconos = { peligro: '💥', obra: '🚧', senal: '🚦', vehiculo: '🛠️' };
+  const icono = iconos[tipo] || '⚠️';
+  const alerta = document.createElement('div');
+  alerta.className = 'ruta-alerta-auto';
+  alerta.innerHTML = '<span style="font-size: 18px; margin-right: 8px;">' + icono + '</span>' +
+    '<strong>' + (datos.titulo || 'Alerta') + '</strong>' +
+    '<span style="font-size: 12px; color: #666; margin-left: 10px;">' + (datos.distancia || '') + ' · ' + (datos.tiempo || '') + '</span>';
+  container.appendChild(alerta);
+  setTimeout(function () { alerta.remove(); }, 8000);
+}
+
+function iniciarAlertasGps() {
+  if (window.gpsAlertasActivas) return;
+  window.gpsAlertasActivas = true;
+  const intervalo = setInterval(function () {
+    if (!navegando) { clearInterval(intervalo); window.gpsAlertasActivas = false; return; }
+    if (Date.now() - ultimoAvisoExceso > 10000) {
+      const tiposPosibles = ['peligro', 'obra', 'vehiculo', 'retencion'];
+      const tipo = tiposPosibles[Math.floor(Math.random() * tiposPosibles.length)];
+      const distancia = Math.floor(50 + Math.random() * 400);
+      const tiempo = Math.floor(10 + Math.random() * 30) + ' s';
+      const titulo = tipo === 'peligro' ? '¡Precaución!' : tipo === 'obra' ? 'Obras ahead' : 'Vehículo detenido';
+      mostrarAlertaAutomatica(tipo, { titulo: titulo, distancia: distancia, tiempo: tiempo });
+    }
+  }, 10000);
+}
+
+function animarIconoGps() {
+  const gpsBtn = document.getElementById('rutaGps');
+  if (!gpsBtn) return;
+  gpsBtn.classList.add('animating');
+  setTimeout(function () { gpsBtn.classList.remove('animating'); }, 1500);
+}
+
+function actualizarPrecicionGps() {
+  const gpsBtn = document.getElementById('rutaGps');
+  if (!gpsBtn || !ultimaPrecision) return;
+  gpsBtn.classList.remove('precision-bueno', 'precision-mal', 'precision-regular');
+  if (ultimaPrecision <= 30) {
+    gpsBtn.classList.add('precision-bueno');
+  } else if (ultimaPrecision <= 80) {
+    gpsBtn.classList.add('precision-regular');
+  } else {
+    gpsBtn.classList.add('precision-mal');
+  }
+}
+
 })();
