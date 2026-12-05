@@ -113,6 +113,20 @@
     return (Math.atan2(y, x) / rad + 360) % 360;
   }
 
+  function interpolarColor(c1, c2, t) {
+    // Interpola entre dos colores hexadecimales
+    const r1 = parseInt(c1.slice(1, 3), 16);
+    const g1 = parseInt(c1.slice(3, 5), 16);
+    const b1 = parseInt(c1.slice(5, 7), 16);
+    const r2 = parseInt(c2.slice(1, 3), 16);
+    const g2 = parseInt(c2.slice(3, 5), 16);
+    const b2 = parseInt(c2.slice(5, 7), 16);
+    const r = Math.round(r1 + (r2 - r1) * t);
+    const g = Math.round(g1 + (g2 - g1) * t);
+    const b = Math.round(b1 + (b2 - b1) * t);
+    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  }
+
   function numeroSalida(s) {
     const raw = s?.exit ?? s?.exits;
     if (raw === null || raw === undefined || raw === '') return null;
@@ -1288,12 +1302,31 @@
     if (capaRutaGlow) mapa.removeLayer(capaRutaGlow);
     if (capaRutaBorde) mapa.removeLayer(capaRutaBorde);
     if (capaRutaEje) mapa.removeLayer(capaRutaEje);
-    capaRutaGlow = L.polyline(ruta.geometry, { color: '#38e1ff', weight: 19, opacity: .22, lineCap: 'round' }).addTo(mapa);
-    // Casing blanco + línea cian + eje discontinuo: sobre asfalto oscuro y
-    // con sol, una sola línea fina se perdía y no se sabía por dónde iba.
-    capaRutaBorde = L.polyline(ruta.geometry, { color: '#f8fafc', weight: 9, opacity: .92, lineCap: 'round' }).addTo(mapa);
-    capaRuta = L.polyline(ruta.geometry, { color: '#22d3ee', weight: 5, opacity: 1, lineCap: 'round' }).addTo(mapa);
-    capaRutaEje = L.polyline(ruta.geometry, { color: '#0e7490', weight: 2, opacity: .9, dashArray: '2 12', lineCap: 'round' }).addTo(mapa);
+    // Determinar color basado en la proximidad de la próxima salida
+    const proximaSalida = ruta.salidas?.[0];
+    const proximoPasoKm = ruta.pasos?.[0]?.distancia ?? 0;
+    const etaAprox = ruta.pasos?.[0]?.eta;
+    
+    // Color que varía según el progreso: cian al inicio, azul medio al medio, rosa al final
+    const colorInicio = '#06b6e1';   // Cian fuerte al inicio
+    const colorMedio = '#38bdf8';    // Azul cielo medio
+    const colorFinal = '#bc13fe';    // Rosa neón al final
+    
+    // Interpolar color según distancia recorrida vs total
+    const progreso = ruta.recorridoKm && ruta.totalKm ? Math.min(1, ruta.recorridoKm / ruta.totalKm) : 0;
+    const t = Math.sin(progreso * Math.PI); // easing suave
+    const colorActual = interpolarColor(colorInicio, colorFinal, t);
+    
+    // Glow más intenso al principio y al final de la ruta
+    const intensity = 0.3 + 0.4 * Math.sin(progreso * Math.PI * 2);
+    
+    capaRutaGlow = L.polyline(ruta.geometry, { color: '#38e1ff', weight: 20, opacity: .18 * intensity, lineCap: 'round' }).addTo(mapa);
+    // Casing blanco para visibilidad sobre todo fondo
+    capaRutaBorde = L.polyline(ruta.geometry, { color: '#f8fafc', weight: 8, opacity: .95, lineCap: 'round' }).addTo(mapa);
+    // Línea principal con color interpolado
+    capaRuta = L.polyline(ruta.geometry, { color: colorActual, weight: 6, opacity: 1, lineCap: 'round' }).addTo(mapa);
+    // Línea eje discontinuo para definir claramente el camino
+    capaRutaEje = L.polyline(ruta.geometry, { color: '#0e7490', weight: 2, opacity: .95, dashArray: '3 8', lineCap: 'round' }).addTo(mapa);
     if (ajustar) mapa.fitBounds(capaRuta.getBounds(), { padding: [40, 40] });
   }
 
@@ -1402,6 +1435,20 @@
   }
 
   function alternarNavegacion(silencioso = false) {
+    // PRIMERA VEZ que se inicia: mostrar vista previa de la ruta
+    if (navegando && !window.rutaPreviewMostrada) {
+      window.rutaPreviewMostrada = true;
+      // Mostrar vista previa antes de ir a pantalla completa
+      elPanel.hidden = false;
+      elResultados.hidden = false;
+      // Llenar resultados con las paradas/interesantes de la ruta
+      llenarPreviewRuta();
+      avisar('Vista previa de ruta lista. Revisa las paradas y confirma para iniciar navegación completa.', 'ok', 8000);
+      // Pequeño delay para que el usuario vea la preview
+      setTimeout(() => { if (navegando) alternarNavegacion(true); }, 5000);
+      return;
+    }
+    
     navegando = !navegando;
     elShell?.classList.toggle('ruta-conduciendo', navegando);
     elShell?.classList.toggle('ruta-navegando', navegando);
@@ -7681,6 +7728,25 @@
     decir(texto);
     avisar(texto, 'info', 7000);
     return { resta, min };
+  }
+
+  function llenarPreviewRuta() {
+    const r = rutaActiva();
+    if (!r) return;
+    const pasos = r.steps || [];
+    const elContainer = document.getElementById('rutaPreview');
+    if (!elContainer) return;
+    // Generar lista de pasos principales
+    const pasosPrincipales = pasos.filter((s, i) => i === 0 || i === pasos.length - 1 || s.type === 'turn' || s.type === 'arrive' || s.type === 'depart');
+    let html = '<div class="ruta-preview-pasos">';
+    pasosPrincipales.slice(0, 8).forEach((p, i) => {
+      const dist = p.distancia ? metros(p.distancia) : '';
+      const instr = instruccion(p);
+      html += `<div class="ruta-preview-paso"><span class="ruta-preview-num">${i + 1}</span><span class="ruta-preview-instr">${instr}</span><span class="ruta-preview-dist">${dist}</span></div>`;
+    });
+    html += '</div>';
+    elContainer.innerHTML = html;
+    elContainer.hidden = false;
   }
 
   function repetirInstruccion() {
