@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   userFromSession, loginUser, createSession, deleteSession, changeCredentials,
-  registrationState, ensureEnvAdmin, envAdminConfigured, visitStats
+  registrationState, ensureEnvAdmin, envAdminConfigured, visitStats,
+  errorStats, listTasks, createTask, updateTaskStatus
 } from '../lib/forum_db.js';
 import { getGA4Data } from '../lib/ga4_api.js';
 import { callAI } from '../lib/ai_provider.js';
@@ -119,6 +120,13 @@ function paidOrders() {
   }
 }
 
+function maskEmail(value) {
+  const email = String(value || '').trim();
+  const at = email.indexOf('@');
+  if (at < 1) return '';
+  return `${email.slice(0, 1)}***${email.slice(at)}`;
+}
+
 let metricsCache = { at: 0, data: null };
 
 async function loadMetrics() {
@@ -127,16 +135,26 @@ async function loadMetrics() {
   const orders = paidOrders();
   const revenueCents = orders.reduce((sum, order) => sum + (Number(order.amount) || 0), 0);
   const currency = String(process.env.REPORT_CURRENCY || orders[0]?.currency || 'eur').toLowerCase();
-  const localVisits = visitStats(28);
-  let visits = {
-    source: 'local',
-    label: 'Contador local · últimos 28 días',
-    total: localVisits.total,
-    days: localVisits.days
-  };
+  const productName = String(process.env.REPORT_PRODUCT_NAME || 'Informe técnico PRO');
+  const sorted = orders.slice().sort((a, b) => new Date(b.paidAt || b.createdAt || 0) - new Date(a.paidAt || a.createdAt || 0));
+  const recent = sorted.slice(0, 8).map(order => {
+    const report = order.report || {};
+    const vehicle = report.vehicle || report.coche || {};
+    const label = `${vehicle.brand || vehicle.marca || ''} ${vehicle.model || vehicle.modelo || ''}`.trim();
+    return {
+      id: String(order.id || ''),
+      amount: Number(order.amount) || 0,
+      currency: String(order.currency || currency).toLowerCase(),
+      paidAt: order.paidAt || order.createdAt || null,
+      email: maskEmail(order.email),
+      product: label || productName
+    };
+  });
 
-  // GA4 es más fiable si el usuario ya tiene credenciales. Si no, el contador
-  // local sigue funcionando y el panel no se queda vacío.
+  const visits = visitStats(28);
+
+  // GA4 es opcional: el contador local (real, sin contar al admin) siempre va.
+  let ga4 = null;
   try {
     const endDate = new Date().toISOString().slice(0, 10);
     const startDate = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
@@ -144,26 +162,26 @@ async function loadMetrics() {
     const row = ga?.ok && Array.isArray(ga.data?.rows) ? ga.data.rows[0] : null;
     if (row) {
       const values = row.metricValues || [];
-      visits = {
-        source: 'ga4',
-        label: 'Google Analytics 4 · últimos 28 días',
-        total: Number(values[0]?.value || 0),
+      ga4 = {
         sessions: Number(values[0]?.value || 0),
         users: Number(values[1]?.value || 0),
         pageViews: Number(values[2]?.value || 0)
       };
     }
-  } catch { /* el contador local es el respaldo */ }
+  } catch { /* GA4 es opcional */ }
 
   const data = {
     sales: {
       count: orders.length,
       revenueCents,
       currency,
-      productName: String(process.env.REPORT_PRODUCT_NAME || 'Informe técnico PRO'),
-      lastSaleAt: orders.map(order => order.paidAt || order.createdAt).filter(Boolean).sort().at(-1) || null
+      productName,
+      lastSaleAt: sorted.map(order => order.paidAt || order.createdAt).filter(Boolean)[0] || null,
+      recent
     },
     visits,
+    ga4,
+    health: errorStats(24),
     updatedAt: new Date().toISOString()
   };
   metricsCache = { at: Date.now(), data };
@@ -262,6 +280,31 @@ router.get('/metrics', requireAdmin, async (_req, res) => {
   }
 });
 
+// Mesa de encargos: el administrador apunta lo que quieren los agentes. No se
+// ejecuta código desde la web; los agentes lo recogen en una sesión de trabajo.
+router.get('/tasks', requireAdmin, (_req, res) => {
+  res.json({ items: listTasks(50) });
+});
+
+router.post('/tasks', requireAdmin, limited('admin-task', 20, 60_000), (req, res) => {
+  try {
+    const task = createTask({ instruction: req.body?.instruction, userId: req.adminUser.id });
+    res.status(201).json({ task });
+  } catch (error) {
+    res.status(error.status || 400).json({ error: error.message || 'No se pudo crear el encargo.' });
+  }
+});
+
+router.patch('/tasks/:id', requireAdmin, (req, res) => {
+  try {
+    const task = updateTaskStatus(Number(req.params.id), req.body?.status);
+    if (!task) return res.status(404).json({ error: 'Encargo no encontrado.' });
+    return res.json({ task });
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message || 'No se pudo actualizar el encargo.' });
+  }
+});
+
 // Chat propio del administrador. No reutiliza /api/chat porque ese endpoint
 // responde como asistente de coches; aquí Maya habla del proyecto y del panel.
 router.post('/maya', requireAdmin, limited('admin-maya', 30, 60_000), async (req, res) => {
@@ -279,7 +322,11 @@ router.post('/maya', requireAdmin, limited('admin-maya', 30, 60_000), async (req
   const historyBlock = history.length
     ? `\n\n### Historial reciente\n${history.map(item => `${item.role === 'user' ? 'Administrador' : 'Maya'}: ${item.text}`).join('\n')}`
     : '';
-  const prompt = `${ADMIN_MAYA_PROMPT}${historyBlock}\n\n### Mensaje actual del administrador\n${message}`;
+  const context = req.body?.context && typeof req.body.context === 'object' ? req.body.context : null;
+  const contextBlock = context
+    ? `\n\n### Datos actuales del panel\n${JSON.stringify(context).slice(0, 1500)}`
+    : '';
+  const prompt = `${ADMIN_MAYA_PROMPT}${historyBlock}${contextBlock}\n\n### Mensaje actual del administrador\n${message}`;
 
   let ai = null;
   try {

@@ -55,6 +55,43 @@ db.exec(`
     value TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS page_views (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT 'page',
+    path TEXT NOT NULL,
+    visitor TEXT NOT NULL,
+    user_id INTEGER,
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    device TEXT NOT NULL DEFAULT '',
+    browser TEXT NOT NULL DEFAULT '',
+    referrer TEXT NOT NULL DEFAULT '',
+    country TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_page_views_created ON page_views(created_at);
+
+  CREATE TABLE IF NOT EXISTS app_errors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    path TEXT NOT NULL DEFAULT '',
+    stack TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_app_errors_created ON app_errors(created_at);
+
+  CREATE TABLE IF NOT EXISTS admin_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    instruction TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pendiente',
+    created_by INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -444,26 +481,203 @@ export function ensureBootstrapAdmin() {
   return { user: publicUser(userById(Number(info.lastInsertRowid))), password };
 }
 
-// Contador agregado de visitas a páginas. No guarda IP ni identificadores:
-// solo el total diario, para el panel de administración.
-export function recordVisit(day = new Date().toISOString().slice(0, 10)) {
+// Analítica real y agregada: páginas y secciones vistas. Nunca guarda la IP;
+// solo un hash estable para contar visitantes distintos.
+function deviceFromUA(ua = '') {
+  if (/ipad|tablet|kindle|playbook/i.test(ua)) return 'Tablet';
+  if (/mobi|android|iphone|ipod/i.test(ua)) return 'Móvil';
+  return 'Ordenador';
+}
+
+function browserFromUA(ua = '') {
+  if (/edg\//i.test(ua)) return 'Edge';
+  if (/samsungbrowser/i.test(ua)) return 'Samsung';
+  if (/firefox|fxios/i.test(ua)) return 'Firefox';
+  if (/chrome|crios/i.test(ua)) return 'Chrome';
+  if (/safari/i.test(ua)) return 'Safari';
+  return 'Otro';
+}
+
+function analyticsVisitor(ip = '', ua = '') {
+  const salt = process.env.ANALYTICS_SALT || 'dym-visits-v1';
+  return crypto.createHash('sha256').update(`${salt}|${ip}|${ua}`).digest('hex').slice(0, 16);
+}
+
+function groupCount(rows, keyFn) {
+  const map = new Map();
+  for (const row of rows) {
+    const key = keyFn(row) || '—';
+    map.set(key, (map.get(key) || 0) + 1);
+  }
+  return [...map.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
+export function recordVisit({ path: pagePath = '/', kind = 'page', ip = '', userAgent = '', referrer = '', country = '', user = null } = {}) {
   try {
+    // Las visitas del dueño no cuentan para las métricas.
+    if (user?.role === 'admin') return;
+    const ua = cleanText(userAgent, 300);
+    const safeKind = kind === 'view' ? 'view' : 'page';
+    const safePath = cleanText(pagePath, 160) || (safeKind === 'view' ? '#inicio' : '/');
     db.prepare(`
-      INSERT INTO site_visits (day, count) VALUES (?, 1)
-      ON CONFLICT(day) DO UPDATE SET count = count + 1
-    `).run(String(day));
+      INSERT INTO page_views (kind, path, visitor, user_id, is_admin, device, browser, referrer, country, created_at)
+      VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+    `).run(
+      safeKind,
+      safePath,
+      analyticsVisitor(ip, ua),
+      user?.id || null,
+      deviceFromUA(ua),
+      browserFromUA(ua),
+      cleanText(referrer, 200),
+      cleanText(country, 8),
+      nowISO()
+    );
+    // Retención: 180 días. La limpieza es ocasional para no castigar cada visita.
+    if (Math.random() < 0.01) {
+      db.prepare('DELETE FROM page_views WHERE created_at < ?').run(new Date(Date.now() - 180 * 86400000).toISOString());
+    }
   } catch { /* la analítica nunca debe romper una visita */ }
 }
 
 export function visitStats(days = 28) {
   const span = Math.max(1, Math.min(365, Number(days) || 28));
-  const since = new Date(Date.now() - (span - 1) * 86400000).toISOString().slice(0, 10);
-  const rows = db.prepare('SELECT day, count FROM site_visits WHERE day >= ? ORDER BY day').all(since);
-  return {
-    total: rows.reduce((sum, row) => sum + Number(row.count || 0), 0),
-    days: rows.map(row => ({ day: row.day, count: Number(row.count || 0) })),
-    since
+  const since = new Date(Date.now() - (span - 1) * 86400000).toISOString();
+  const rows = db.prepare(`
+    SELECT p.*, u.username
+    FROM page_views p
+    LEFT JOIN users u ON u.id = p.user_id
+    WHERE p.is_admin = 0 AND p.created_at >= ?
+    ORDER BY p.id DESC
+  `).all(since);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const weekSince = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const dayMap = new Map();
+  for (let i = 0; i < span; i += 1) {
+    dayMap.set(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), 0);
+  }
+  for (const row of rows) {
+    const day = row.created_at.slice(0, 10);
+    if (dayMap.has(day)) dayMap.set(day, dayMap.get(day) + 1);
+  }
+
+  const pageRows = rows.filter(row => row.kind !== 'view');
+  const viewRows = rows.filter(row => row.kind === 'view');
+  const referrerHost = row => {
+    if (!row.referrer) return 'Directo';
+    try { return new URL(row.referrer).host.replace(/^www\./, '') || 'Directo'; } catch { return 'Otro';
+    }
   };
+
+  return {
+    source: 'local',
+    label: 'Contador local · últimos 28 días',
+    total: pageRows.length,
+    pageViews: pageRows.length,
+    unique: new Set(rows.map(row => row.visitor)).size,
+    today: rows.filter(row => row.created_at.startsWith(today)).length,
+    last7: rows.filter(row => row.created_at.slice(0, 10) >= weekSince).length,
+    days: [...dayMap.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([day, count]) => ({ day, count })),
+    topSections: groupCount(viewRows, row => row.path.replace(/^#/, '')).slice(0, 8),
+    topPages: groupCount(pageRows, row => row.path).slice(0, 8),
+    sources: groupCount(pageRows, referrerHost).slice(0, 6),
+    devices: groupCount(pageRows, row => row.device).slice(0, 6),
+    recent: rows.slice(0, 15).map(row => ({
+      at: row.created_at,
+      path: row.path,
+      kind: row.kind,
+      user: row.username || '',
+      device: row.device,
+      browser: row.browser,
+      referrer: row.referrer,
+      country: row.country
+    })),
+    since: since.slice(0, 10)
+  };
+}
+
+// Errores reales que reportan los navegadores (JavaScript y GPS).
+export function recordError({ kind = 'error', message = '', path: errorPath = '', stack = '', userAgent = '' } = {}) {
+  try {
+    const text = cleanText(message, 500);
+    if (!text) return;
+    db.prepare(`
+      INSERT INTO app_errors (kind, message, path, stack, user_agent, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(cleanText(kind, 20) || 'error', text, cleanText(errorPath, 160), cleanText(stack, 2000), cleanText(userAgent, 300), nowISO());
+    if (Math.random() < 0.02) {
+      db.prepare('DELETE FROM app_errors WHERE created_at < ?').run(new Date(Date.now() - 60 * 86400000).toISOString());
+    }
+  } catch { /* la telemetría nunca rompe la app */ }
+}
+
+export function errorStats(hours = 24) {
+  const span = Math.max(1, Math.min(720, Number(hours) || 24));
+  const since = new Date(Date.now() - span * 3600000).toISOString();
+  const rows = db.prepare('SELECT * FROM app_errors WHERE created_at >= ? ORDER BY id DESC').all(since);
+  const map = new Map();
+  for (const row of rows) map.set(row.kind, (map.get(row.kind) || 0) + 1);
+  return {
+    hours: span,
+    total: rows.length,
+    byKind: [...map.entries()].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+    recent: rows.slice(0, 12).map(row => ({
+      id: Number(row.id),
+      kind: row.kind,
+      message: row.message,
+      path: row.path,
+      at: row.created_at
+    }))
+  };
+}
+
+// Mesa de encargos del administrador para los agentes externos.
+const TASK_STATUSES = new Set(['pendiente', 'hecho', 'descartado']);
+
+function taskRow(row) {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    instruction: row.instruction,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function taskById(id) {
+  return taskRow(db.prepare('SELECT * FROM admin_tasks WHERE id = ?').get(id));
+}
+
+export function createTask({ instruction, userId = null }) {
+  const text = cleanText(instruction, 2000);
+  if (text.length < 3) {
+    throw Object.assign(new Error('El encargo es demasiado corto.'), { status: 400 });
+  }
+  const now = nowISO();
+  const info = db.prepare(`
+    INSERT INTO admin_tasks (instruction, status, created_by, created_at, updated_at)
+    VALUES (?, 'pendiente', ?, ?, ?)
+  `).run(text, userId || null, now, now);
+  return taskById(Number(info.lastInsertRowid));
+}
+
+export function listTasks(limit = 50) {
+  const n = Math.max(1, Math.min(100, Number(limit) || 50));
+  return db.prepare('SELECT * FROM admin_tasks ORDER BY id DESC LIMIT ?').all(n).map(taskRow);
+}
+
+export function updateTaskStatus(id, status) {
+  const clean = String(status || '').trim().toLowerCase();
+  if (!TASK_STATUSES.has(clean)) {
+    throw Object.assign(new Error('Estado de encargo no válido.'), { status: 400 });
+  }
+  const info = db.prepare('UPDATE admin_tasks SET status = ?, updated_at = ? WHERE id = ?').run(clean, nowISO(), Number(id));
+  if (!info.changes) return null;
+  return taskById(Number(id));
 }
 
 export function registerUser({ username, displayName, password }, meta = {}) {

@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="/css/aurora.css?v=20261119a">
   <link rel="stylesheet" href="/css/halo.css?v=20261120b">
   <link rel="stylesheet" href="/css/ruta.css?v=20261129a6">
-  <link rel="stylesheet" href="/css/admin.css?v=20261129b1">
+  <link rel="stylesheet" href="/css/admin.css?v=20261205a1">
   <link rel="stylesheet" href="/css/centinela.css?v=20261130a1">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261122c">
   <link rel="stylesheet" href="/css/movil-ligero.css?v=20261121a">
@@ -2561,6 +2561,75 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <div id="adminBusiness" class="admin-business-grid" aria-live="polite">
           <p class="admin-empty">Cargando métricas…</p>
         </div>
+        <div class="admin-subhead">
+          <h4>Últimas compras reales</h4>
+          <span id="adminOrdersCount" class="tag">0 pagadas</span>
+        </div>
+        <div id="adminRecentOrders" class="admin-list">
+          <p class="admin-empty">Cargando compras…</p>
+        </div>
+      </div>
+
+      <div class="panel admin-visits">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow"><i></i> VISITAS REALES</span>
+            <h3>Quién entra y qué mira</h3>
+            <p class="muted">Se cuentan páginas y secciones de verdad. No se guardan IPs y tus visitas con la sesión de administrador no cuentan.</p>
+          </div>
+          <span id="adminVisitsSource" class="tag">Local · 28 días</span>
+        </div>
+        <div id="adminVisitCards" class="admin-business-grid admin-visit-grid" aria-live="polite">
+          <p class="admin-empty">Cargando visitas…</p>
+        </div>
+        <div class="admin-split">
+          <div>
+            <h4>Secciones más vistas</h4>
+            <div id="adminTopSections" class="admin-list">
+              <p class="admin-empty">Sin datos todavía.</p>
+            </div>
+          </div>
+          <div>
+            <h4>Últimas visitas</h4>
+            <div id="adminRecentVisits" class="admin-list">
+              <p class="admin-empty">Sin datos todavía.</p>
+            </div>
+          </div>
+        </div>
+        <p class="admin-footnote">Origen, dispositivo y navegador salen de la petición. La ubicación exacta no se guarda.</p>
+      </div>
+
+      <div class="panel admin-health">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow"><i></i> SALUD DE LA APP</span>
+            <h3>Errores que ven los usuarios</h3>
+            <p class="muted">Se recogen fallos de JavaScript, promesas y GPS para poder corregirlos. No se arreglan solos desde la web.</p>
+          </div>
+          <span id="adminHealthCount" class="tag">0 · 24 h</span>
+        </div>
+        <div id="adminHealthList" class="admin-list">
+          <p class="admin-empty">Sin errores registrados.</p>
+        </div>
+      </div>
+
+      <div class="panel admin-tasks">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow"><i></i> AGENTES · ENCARGOS</span>
+            <h3>Mesa de trabajo</h3>
+            <p class="muted">Apunta aquí lo que quieres que hagan los agentes. No ejecutan código desde la web: Freebuff/Codebuff lo recogen en una sesión.</p>
+          </div>
+        </div>
+        <form id="adminTaskForm" class="admin-maya-form">
+          <label class="sr-only" for="adminTaskInput">Encargo para los agentes</label>
+          <input id="adminTaskInput" placeholder="Ej.: arreglar el GPS que no da la ubicación…" maxlength="2000" autocomplete="off" required>
+          <button class="btn primary" type="submit">Añadir encargo</button>
+        </form>
+        <div id="adminTaskStatus" class="form-status" role="status" aria-live="polite"></div>
+        <div id="adminTaskList" class="admin-list">
+          <p class="admin-empty">Sin encargos.</p>
+        </div>
       </div>
 
       <div class="panel admin-security">
@@ -2738,7 +2807,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/visual-glow.js?v=20261116c"></script>
 <script src="/js/tienda.js?v=20261121c"></script>
 <script src="/js/planes.js?v=20261113a"></script>
-<script src="/js/app.js?v=20261205a1"></script>
+<script src="/js/app.js?v=20261205a2"></script>
 <script src="/js/centinela.js?v=20261130a1"></script>
 <script src="/js/scroll-debug.js?v=20261111a" defer></script>
 <script src="/js/lighting.js?v=20261105b"></script>
@@ -2747,7 +2816,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/scan.js?v=20261122a"></script>
 <script src="/js/garage.js?v=20261122b"></script>
 <script src="/js/testigos.js?v=20261120b"></script>
-<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a3"></script>
+<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a4"></script>
 <script>
 (function () {
   // Glow interactivo: sigue el cursor en tarjetas y paneles.

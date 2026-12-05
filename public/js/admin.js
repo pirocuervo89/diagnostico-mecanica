@@ -2,7 +2,7 @@
   'use strict';
 
   const $ = selector => document.querySelector(selector);
-  const state = { loaded: false, admin: false, metricsAt: 0, mayaBusy: false };
+  const state = { loaded: false, admin: false, metricsAt: 0, tasksAt: 0, metrics: null, mayaBusy: false };
   let loadSeq = 0;
   const MAYA_KEY = 'dm_admin_maya_chat_v2';
   const MAYA_GREETING = 'Soy Maya. Puedo ayudarte con el proyecto, revisar el estado de la app, darte ideas de mejora o resolver dudas técnicas.';
@@ -54,21 +54,27 @@
     }
   }
 
+  function listRows(items, render, empty) {
+    if (!items || !items.length) return `<p class="admin-empty">${esc(empty)}</p>`;
+    return items.map(render).join('');
+  }
+
   function renderMetrics(data = {}) {
+    state.metrics = data;
     const box = $('#adminBusiness');
     const source = $('#adminMetricsSource');
     if (!box) return;
     const sales = data.sales || {};
     const visits = data.visits || {};
+    const health = data.health || {};
     const count = Number(sales.count) || 0;
     const revenue = Number(sales.revenueCents) || 0;
-    const visitTotal = Number(visits.total) || 0;
     const cards = [
       {
         key: 'sales',
-        label: 'Productos vendidos',
+        label: 'Compras reales',
         value: count,
-        hint: count ? `${esc(sales.productName || 'Informe')} · ${count} pedido${count === 1 ? '' : 's'} pagado${count === 1 ? '' : 's'}` : 'Aún no hay pedidos pagados'
+        hint: count ? `${sales.productName || 'Informe'} · ${count} pagada${count === 1 ? '' : 's'}` : 'Aún no hay compras pagadas'
       },
       {
         key: 'revenue',
@@ -78,24 +84,108 @@
       },
       {
         key: 'visits',
-        label: 'Visitas',
-        value: visitTotal,
-        hint: esc(visits.source === 'ga4'
-          ? `${visits.users || 0} usuarios · ${visits.pageViews || 0} páginas vistas`
-          : (visits.label || 'Contador local · 28 días'))
+        label: 'Visitas hoy',
+        value: Number(visits.today) || 0,
+        hint: `${Number(visits.last7) || 0} en los últimos 7 días`
+      },
+      {
+        key: 'unique',
+        label: 'Visitantes únicos',
+        value: Number(visits.unique) || 0,
+        hint: 'Últimos 28 días · sin contar al admin'
       }
     ];
     box.innerHTML = cards.map(card => `
       <div class="admin-business-card ${card.key}">
         <span>${esc(card.label)}</span>
         <b>${esc(card.value)}</b>
-        <small>${card.hint}</small>
+        <small>${esc(card.hint)}</small>
       </div>
     `).join('');
     if (source) {
-      source.textContent = visits.source === 'ga4' ? 'GA4 · 28 días' : 'Local · 28 días';
+      source.textContent = data.ga4 ? 'Local + GA4' : 'Local · 28 días';
       source.title = data.updatedAt ? `Actualizado ${fmtDate(data.updatedAt)}` : '';
     }
+    renderOrders(sales);
+    renderVisits(visits);
+    renderHealth(health);
+  }
+
+  function renderOrders(sales = {}) {
+    const box = $('#adminRecentOrders');
+    const tag = $('#adminOrdersCount');
+    if (tag) tag.textContent = `${Number(sales.count) || 0} pagadas`;
+    if (!box) return;
+    const items = Array.isArray(sales.recent) ? sales.recent : [];
+    box.innerHTML = listRows(items, order => `
+      <div class="admin-row">
+        <div class="admin-row-main">
+          <b>${esc(order.product || 'Informe')}</b>
+          <small>${esc(fmtDate(order.paidAt))} · ${esc(order.email || 'sin email')} · ${esc(String(order.id || '').slice(-10))}</small>
+        </div>
+        <span class="admin-amount">${money(order.amount, order.currency || sales.currency)}</span>
+      </div>
+    `, 'Todavía no hay compras pagadas.');
+  }
+
+  function renderVisits(visits = {}) {
+    const cards = $('#adminVisitCards');
+    if (cards) {
+      const data = [
+        { key: 'today', label: 'Hoy', value: Number(visits.today) || 0, hint: 'Páginas y secciones' },
+        { key: 'week', label: 'Últimos 7 días', value: Number(visits.last7) || 0, hint: 'Sin contar al admin' },
+        { key: 'unique', label: 'Únicos 28 días', value: Number(visits.unique) || 0, hint: 'Visitantes distintos' },
+        { key: 'total', label: 'Páginas vistas', value: Number(visits.total) || 0, hint: 'Cargas reales de la app' }
+      ];
+      cards.innerHTML = data.map(card => `
+        <div class="admin-business-card ${card.key}">
+          <span>${esc(card.label)}</span>
+          <b>${esc(card.value)}</b>
+          <small>${esc(card.hint)}</small>
+        </div>
+      `).join('');
+    }
+    const sections = $('#adminTopSections');
+    if (sections) {
+      const items = Array.isArray(visits.topSections) ? visits.topSections : [];
+      const max = Math.max(1, ...items.map(item => Number(item.count) || 0));
+      sections.innerHTML = listRows(items, item => `
+        <div class="admin-bar-row">
+          <span>${esc(String(item.name || '').replace(/^#/, ''))}</span>
+          <b>${Number(item.count) || 0}</b>
+          <i style="width:${Math.round(((Number(item.count) || 0) / max) * 100)}%"></i>
+        </div>
+      `, 'Aún no hay secciones registradas.');
+    }
+    const recent = $('#adminRecentVisits');
+    if (recent) {
+      const items = Array.isArray(visits.recent) ? visits.recent : [];
+      recent.innerHTML = listRows(items, item => `
+        <div class="admin-row">
+          <div class="admin-row-main">
+            <b>${esc(String(item.path || '/').replace(/^#/, 'Sección: '))}</b>
+            <small>${esc(item.user || 'Anónimo')} · ${esc(item.device || '—')} · ${esc(item.browser || '—')}${item.referrer ? ` · desde ${esc(item.referrer)}` : ''}</small>
+          </div>
+          <span class="admin-when">${esc(fmtDate(item.at))}</span>
+        </div>
+      `, 'Aún no hay visitas registradas.');
+    }
+  }
+
+  function renderHealth(health = {}) {
+    const box = $('#adminHealthList');
+    const tag = $('#adminHealthCount');
+    if (tag) tag.textContent = `${Number(health.total) || 0} · 24 h`;
+    if (!box) return;
+    const items = Array.isArray(health.recent) ? health.recent : [];
+    box.innerHTML = listRows(items, item => `
+      <div class="admin-row admin-error">
+        <div class="admin-row-main">
+          <b>${esc(item.kind || 'error')} · ${esc(item.message || '')}</b>
+          <small>${esc(fmtDate(item.at))}${item.path ? ` · ${esc(item.path)}` : ''}</small>
+        </div>
+      </div>
+    `, 'Sin errores registrados en las últimas 24 horas.');
   }
 
   async function loadMetrics(force = false) {
@@ -109,6 +199,78 @@
       const box = $('#adminBusiness');
       if (box) box.innerHTML = `<p class="admin-empty">${esc(error.message || 'No se pudieron cargar las métricas.')}</p>`;
     }
+  }
+
+  async function loadTasks(force = false) {
+    if (!state.admin) return;
+    if (!force && Date.now() - state.tasksAt < 30_000) return;
+    try {
+      const data = await window.api('/api/admin/tasks');
+      state.tasksAt = Date.now();
+      renderTasks(data.items || []);
+    } catch (error) {
+      const box = $('#adminTaskList');
+      if (box) box.innerHTML = `<p class="admin-empty">${esc(error.message || 'No se pudieron cargar los encargos.')}</p>`;
+    }
+  }
+
+  function renderTasks(items) {
+    const box = $('#adminTaskList');
+    if (!box) return;
+    if (!items.length) {
+      box.innerHTML = '<p class="admin-empty">Sin encargos todavía.</p>';
+      return;
+    }
+    box.innerHTML = items.map(task => `
+      <div class="admin-task ${esc(task.status)}">
+        <div class="admin-task-copy">
+          <b>#${Number(task.id)} · ${esc(task.instruction)}</b>
+          <small>${esc(fmtDate(task.createdAt))} · ${esc(task.status)}</small>
+        </div>
+        <div class="admin-task-actions">
+          ${task.status !== 'hecho' ? `<button class="btn ghost sm" type="button" data-task-done="${Number(task.id)}">Hecho</button>` : ''}
+          ${task.status !== 'descartado' ? `<button class="btn ghost sm" type="button" data-task-discard="${Number(task.id)}">Descartar</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+    box.querySelectorAll('[data-task-done]').forEach(button => button.addEventListener('click', () => setTask(button.dataset.taskDone, 'hecho')));
+    box.querySelectorAll('[data-task-discard]').forEach(button => button.addEventListener('click', () => setTask(button.dataset.taskDiscard, 'descartado')));
+  }
+
+  async function setTask(id, status) {
+    try {
+      await window.api(`/api/admin/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      await loadTasks(true);
+    } catch (error) {
+      const box = $('#adminTaskStatus');
+      if (box) {
+        box.className = 'form-status error';
+        box.textContent = error.message || 'No se pudo actualizar el encargo.';
+      }
+    }
+  }
+
+  function onTaskSubmit(event) {
+    event.preventDefault();
+    const input = $('#adminTaskInput');
+    const text = String(input?.value || '').trim();
+    const box = $('#adminTaskStatus');
+    if (text.length < 3) {
+      if (box) { box.className = 'form-status error'; box.textContent = 'Escribe un encargo un poco más largo.'; }
+      return;
+    }
+    if (box) { box.className = 'form-status'; box.textContent = 'Guardando…'; }
+    post('/api/admin/tasks', { instruction: text }).then(() => {
+      if (input) input.value = '';
+      if (box) { box.className = 'form-status ok'; box.textContent = 'Encargo apuntado.'; }
+      return loadTasks(true);
+    }).catch(error => {
+      if (box) { box.className = 'form-status error'; box.textContent = error.message || 'No se pudo guardar el encargo.'; }
+    });
   }
 
   function render(data) {
@@ -129,6 +291,7 @@
       if (!wasAdmin && $('#adminNewUser')) $('#adminNewUser').value = data.user?.username || '';
       $('#adminPasswordEnvNote')?.classList.toggle('hidden', !data.bootstrapConfigured);
       if (Date.now() - state.metricsAt > 60_000) loadMetrics();
+      if (!wasAdmin) loadTasks(true);
       return;
     }
 
@@ -314,7 +477,24 @@
     try {
       // Endpoint propio: Maya administradora habla del proyecto y del panel,
       // no reutiliza la Maya de diagnóstico de coches.
-      const answer = await post('/api/admin/maya', { message: text, history });
+      const context = state.metrics ? {
+        ventas: state.metrics.sales ? {
+          compras: state.metrics.sales.count,
+          ingresosCents: state.metrics.sales.revenueCents,
+          moneda: state.metrics.sales.currency
+        } : null,
+        visitas: state.metrics.visits ? {
+          hoy: state.metrics.visits.today,
+          sieteDias: state.metrics.visits.last7,
+          unicos28: state.metrics.visits.unique,
+          secciones: (state.metrics.visits.topSections || []).slice(0, 5)
+        } : null,
+        errores: state.metrics.health ? {
+          total24h: state.metrics.health.total,
+          recientes: (state.metrics.health.recent || []).slice(0, 5)
+        } : null
+      } : null;
+      const answer = await post('/api/admin/maya', { message: text, history, context });
       if (answer?.reply) addMaya('assistant', answer.reply);
       else mayaStatus('Maya no ha devuelto ninguna respuesta.', 'error');
       mayaStatus('');
@@ -340,6 +520,7 @@
     $('#adminSwitchAccount')?.addEventListener('click', onLogout);
     $('#adminRefresh')?.addEventListener('click', () => load(true));
     $('#adminCredentialsForm')?.addEventListener('submit', onCredentialsSubmit);
+    $('#adminTaskForm')?.addEventListener('submit', onTaskSubmit);
     $('#adminMayaForm')?.addEventListener('submit', onMayaSubmit);
     $('#adminMayaClear')?.addEventListener('click', () => {
       mayaChat = [{ role: 'assistant', text: MAYA_GREETING }];

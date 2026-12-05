@@ -252,3 +252,84 @@
   .admin-maya-actions { width: 100%; }
   .admin-maya-actions .btn { flex: 1 1 auto; }
 }
+
+/* Analítica real, compras, salud y encargos */
+.admin-business-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.admin-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.admin-subhead h4 {
+  margin: 0;
+  color: var(--muted);
+  font: 800 10px var(--font);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.admin-list { display: grid; gap: 8px; }
+.admin-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .02);
+}
+.admin-row-main { display: grid; gap: 3px; min-width: 0; }
+.admin-row-main b { font-size: 12.5px; overflow-wrap: anywhere; }
+.admin-row-main small { color: var(--muted); font-size: 10.5px; }
+.admin-amount { color: var(--ok); font-weight: 800; font-size: 12.5px; white-space: nowrap; }
+.admin-when { color: var(--muted-2); font-size: 10px; white-space: nowrap; }
+.admin-bar-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  overflow: hidden;
+}
+.admin-bar-row i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--cyan));
+  opacity: .7;
+}
+.admin-bar-row b { color: var(--cyan); }
+.admin-error b { color: #ffd7db; }
+.admin-split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.admin-split h4 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font: 800 10px var(--font);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.admin-visits, .admin-health, .admin-tasks { padding: 18px; }
+.admin-task {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.admin-task.hecho { opacity: .55; }
+.admin-task.descartado { opacity: .4; }
+.admin-task-copy { display: grid; gap: 3px; min-width: 0; }
+.admin-task-copy b { font-size: 12.5px; overflow-wrap: anywhere; }
+.admin-task-copy small { color: var(--muted); font-size: 10.5px; }
+.admin-task-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .admin-split { grid-template-columns: 1fr; }
+  .admin-visits, .admin-health, .admin-tasks { padding: 15px; }
+}

@@ -19,9 +19,10 @@ import proteccionRouter from './src/routes/proteccion.js';
 import ttsRouter from './src/routes/tts.js';
 import rutaRouter from './src/routes/ruta.js';
 import adminRouter from './src/routes/admin.js';
+import telemetryRouter from './src/routes/telemetry.js';
 import { startPriceSync } from './src/lib/price_sync.js';
 import { installShutdownBackup, backupStatus } from './src/lib/db_persist.js';
-import { ensureBootstrapAdmin, ensureEnvAdmin, recordVisit } from './src/lib/forum_db.js';
+import { ensureBootstrapAdmin, ensureEnvAdmin, recordVisit, userFromSession } from './src/lib/forum_db.js';
 
 dotenv.config();
 
@@ -84,10 +85,34 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-// Contador de visitas agregado (sin IP): solo páginas, nunca API ni recursos.
+function clientIp(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return forwarded || req.socket.remoteAddress || '';
+}
+
+function sessionUser(req) {
+  const raw = String(req.headers.cookie || '');
+  const part = raw.split(';').map(value => value.trim()).find(value => value.startsWith('dym_forum_session='));
+  if (!part) return null;
+  try {
+    return userFromSession(decodeURIComponent(part.slice('dym_forum_session='.length)));
+  } catch {
+    return null;
+  }
+}
+
+// Visitas reales (sin IP): solo páginas, nunca API ni recursos. Las del admin
+// se descartan dentro de recordVisit para que no contaminen las métricas.
 app.use((req, _res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/api') && !/\.[a-z0-9]+$/i.test(req.path)) {
-    recordVisit();
+    recordVisit({
+      path: req.path,
+      ip: clientIp(req),
+      userAgent: req.headers['user-agent'],
+      referrer: req.headers.referer,
+      country: req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country'] || '',
+      user: sessionUser(req)
+    });
   }
   next();
 });
@@ -106,6 +131,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use('/api', telemetryRouter);
 app.use('/api/forum', forumRouter);
 // Acceso propio del administrador: alta única y login solo para el rol admin.
 app.use('/api/admin', adminRouter);

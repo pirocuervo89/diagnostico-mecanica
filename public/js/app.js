@@ -9,6 +9,30 @@ function gtagTrack(name, params) {
 const $$ = s => [...document.querySelectorAll(s)];
 
 // ---------------------------------------------------------------
+// Errores reales de la app → panel Admin. Sin IPs ni datos personales.
+// ---------------------------------------------------------------
+(() => {
+  const enviar = (kind, message, stack = '') => {
+    const texto = String(message || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+    if (!texto) return;
+    try {
+      fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ kind, message: texto, path: location.pathname, stack: String(stack || '').slice(0, 2000) })
+      }).catch(() => {});
+    } catch { /* la telemetría nunca rompe la app */ }
+  };
+  window.reportarFallo = (kind, message, stack) => enviar(kind || 'error', message, stack);
+  window.addEventListener('error', event => enviar('error', event.message, event.error?.stack));
+  window.addEventListener('unhandledrejection', event => {
+    const reason = event.reason;
+    enviar('promise', reason?.message || String(reason || 'Promesa rechazada'), reason?.stack);
+  });
+})();
+
+// ---------------------------------------------------------------
 // MAYA: la IA pide una acción y la app la ejecuta. Todo lo que puede
 // pasar por aquí está en una lista blanca: si el modelo escribe otra
 // cosa, se ignora. Nunca se ejecuta código que venga del servidor.
@@ -406,6 +430,25 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) releaseStuckPageScroll();
 });
 
+let ultimaVisitaEnviada = '';
+function registrarVisita(name) {
+  if (!name || name === ultimaVisitaEnviada) return;
+  ultimaVisitaEnviada = name;
+  try {
+    fetch('/api/visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ view: name }),
+      keepalive: true
+    }).catch(() => {});
+  } catch { /* sin analítica */ }
+}
+
+window.addEventListener('load', () => {
+  const activa = document.querySelector('.view.active')?.id?.replace('view-', '');
+  if (activa) registrarVisita(activa);
+});
+
 function showView(name, fromHistory = false) {
   if (!name || !document.getElementById(`view-${name}`)) name = 'home';
   closeAppMenu();
@@ -440,6 +483,7 @@ function showView(name, fromHistory = false) {
     history.pushState(null, '', `#${name}`);
   }
   document.dispatchEvent(new CustomEvent('viewchange', { detail: { name } }));
+  registrarVisita(name);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

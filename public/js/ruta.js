@@ -724,7 +724,16 @@
     return 15;
   }
 
+  let ultimoReporteGps = 0;
+
   function errorGps(err) {
+    // Deja rastro en el panel para poder diagnosticar el GPS real.
+    if (Date.now() - ultimoReporteGps > 60000) {
+      ultimoReporteGps = Date.now();
+      try {
+        window.reportarFallo?.('gps', `GPS ${err?.code || 'sin código'}: ${err?.message || 'sin detalle'}`, `navegando=${navegando}`);
+      } catch { /* telemetría opcional */ }
+    }
     // La pérdida de señal mientras se conduce la vigila el watchdog, que
     // distingue «aún no hay primer fix» de «se ha perdido». Aquí solo se
     // informa de permisos o de que el GPS no arranca tras darle tiempo.
