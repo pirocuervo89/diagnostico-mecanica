@@ -6,31 +6,28 @@ hay cola de órdenes.** La web nunca ejecuta comandos ni modifica el repositorio
 
 ## 1. Cuenta de administrador
 
-En Render → Environment (o en el `.env` local) configura:
+La cuenta admin se crea desde el servidor con `ADMIN_USERNAME` / `ADMIN_PASSWORD`
+(o con `admin` / `200` si no defines nada en producción). Después puedes cambiar
+el usuario y la contraseña en **Admin → Seguridad** y los cambios se conservan
+al reiniciar y al desplegar.
 
-```env
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=200
-```
+Las variables de entorno solo actúan si todavía no hay ningún administrador;
+así no pisan lo que hayas cambiado en el panel. La cuenta admin admite
+contraseñas desde 3 caracteres; los usuarios del foro siguen necesitando 8.
 
-La app desplegada usa `admin` / `200` por defecto si esas variables no están
-definidas: al arrancar, el servidor crea o actualiza esa cuenta. Si las defines,
-esas credenciales tienen prioridad. La cuenta admin admite contraseñas desde 3
-caracteres; los usuarios del foro siguen necesitando 8.
-
-No hay registro público de administradores. En local, si no hay variables ni
-cuenta admin, usa `npm run admin:reset` para crearla.
+No hay registro público de administradores.
 
 ### ¿Olvidaste el usuario o la contraseña?
 
 - **En local**: `npm run admin:reset -- --user admin` genera una contraseña
 temporal y la muestra una vez. Para fijar una tú mismo:
 `npm run admin:reset -- --user admin --password "MiClaveSegura"`.
-- **En Render**: cambia `ADMIN_PASSWORD` (y `ADMIN_USERNAME` si hace falta) en
-Environment y reinicia el servicio. El arranque vuelve a aplicar esas
-credenciales aunque la cuenta ya exista.
-- **Desde la web**: Admin → Seguridad → Cambiar contraseña. Si `ADMIN_PASSWORD`
-está definida en el servidor, al reiniciar vuelve a imponer la del entorno.
+- **En Render (si aún puedes entrar)**: cambia el usuario y la contraseña en
+Admin → Seguridad; se guardan en la base y sobreviven a los reinicios.
+- **En Render (si te has quedado fuera)**: define `ADMIN_USERNAME` y
+`ADMIN_PASSWORD` en Environment, añade `ADMIN_FORCE_RESET=1` y reinicia. El
+arranque vuelve a imponer esa cuenta. Quita `ADMIN_FORCE_RESET` después para
+que los cambios del panel se conserven.
 
 ## 2. Motor de IA
 

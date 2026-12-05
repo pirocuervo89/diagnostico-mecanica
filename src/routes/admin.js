@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  userFromSession, loginUser, createSession, deleteSession, changePassword,
+  userFromSession, loginUser, createSession, deleteSession, changeCredentials,
   registrationState, ensureEnvAdmin, envAdminConfigured, visitStats
 } from '../lib/forum_db.js';
 import { getGA4Data } from '../lib/ga4_api.js';
@@ -232,22 +232,27 @@ router.post('/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-// Cambio de contraseña desde el panel, sin pasar por la terminal ni por
-// variables de entorno. Se conserva la sesión actual y se cierran las demás.
-router.post('/password', requireAdmin, limited('admin-password', 10, 15 * 60 * 1000), (req, res) => {
+// Cambio de usuario y contraseña desde el panel, sin pasar por la terminal ni
+// por variables de entorno. Se conserva la sesión actual y se cierran las demás.
+// /password se mantiene para pestañas que aún tengan el admin.js antiguo.
+function handleCredentialsChange(req, res) {
   try {
     const keepSessionToken = parseCookies(req.headers.cookie || '')[COOKIE] || '';
-    const user = changePassword({
+    const user = changeCredentials({
       userId: req.adminUser.id,
       currentPassword: req.body?.currentPassword,
+      username: req.body?.username,
       newPassword: req.body?.newPassword,
       keepSessionToken
     });
     res.json({ ok: true, user: publicAdminUser(user) });
   } catch (error) {
-    res.status(error.status || 400).json({ error: error.message || 'No se pudo cambiar la contraseña.' });
+    res.status(error.status || 400).json({ error: error.message || 'No se pudieron guardar los cambios.' });
   }
-});
+}
+
+router.post('/credentials', requireAdmin, limited('admin-credentials', 10, 15 * 60 * 1000), handleCredentialsChange);
+router.post('/password', requireAdmin, limited('admin-password', 10, 15 * 60 * 1000), handleCredentialsChange);
 
 router.get('/metrics', requireAdmin, async (_req, res) => {
   try {

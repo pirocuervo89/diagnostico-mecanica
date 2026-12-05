@@ -112,6 +112,7 @@
   }
 
   function render(data) {
+    const wasAdmin = state.admin;
     state.admin = Boolean(data.admin);
     const gate = $('#adminGate');
     const panel = $('#adminPanel');
@@ -123,8 +124,9 @@
       panel?.classList.remove('hidden');
       if ($('#adminWhoName')) $('#adminWhoName').textContent = data.user?.displayName || data.user?.username || 'Administrador';
       if ($('#adminWhoRole')) $('#adminWhoRole').textContent = data.user?.role || 'admin';
-      // Si ADMIN_PASSWORD está puesta en el servidor, esa variable manda al
-      // reiniciar: se avisa para que nadie crea que el cambio es definitivo.
+      // El panel se refresca cada 5 s: solo se rellena el usuario al entrar,
+      // para no pisar lo que el administrador está escribiendo.
+      if (!wasAdmin && $('#adminNewUser')) $('#adminNewUser').value = data.user?.username || '';
       $('#adminPasswordEnvNote')?.classList.toggle('hidden', !data.bootstrapConfigured);
       if (Date.now() - state.metricsAt > 60_000) loadMetrics();
       return;
@@ -220,29 +222,39 @@
     box.textContent = message;
   }
 
-  function onPasswordSubmit(event) {
+  function onCredentialsSubmit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const current = $('#adminCurrentPass')?.value || '';
+    const username = String($('#adminNewUser')?.value || '').trim().toLowerCase();
     const next = $('#adminNewPass')?.value || '';
     const repeat = $('#adminNewPass2')?.value || '';
-    if (next.length < 3) {
-      return passwordStatus('La nueva contraseña debe tener al menos 3 caracteres.', 'error');
+    if (!/^[a-z0-9]{3,24}$/.test(username)) {
+      return passwordStatus('El usuario debe tener 3-24 letras minúsculas o números, sin espacios ni símbolos.', 'error');
     }
-    if (next !== repeat) {
-      return passwordStatus('Las dos contraseñas nuevas no coinciden.', 'error');
-    }
-    if (next === current) {
-      return passwordStatus('La nueva contraseña debe ser distinta de la actual.', 'error');
+    if (next || repeat) {
+      if (next.length < 3) {
+        return passwordStatus('La nueva contraseña debe tener al menos 3 caracteres.', 'error');
+      }
+      if (next !== repeat) {
+        return passwordStatus('Las dos contraseñas nuevas no coinciden.', 'error');
+      }
+      if (next === current) {
+        return passwordStatus('La nueva contraseña debe ser distinta de la actual.', 'error');
+      }
     }
     const button = form.querySelector('button[type="submit"]');
     if (button) button.disabled = true;
     passwordStatus('Guardando…');
-    post('/api/admin/password', { currentPassword: current, newPassword: next }).then(() => {
-      form.reset();
-      passwordStatus('Contraseña actualizada. Las demás sesiones se han cerrado.', 'ok');
+    post('/api/admin/credentials', { currentPassword: current, username, newPassword: next }).then(result => {
+      if ($('#adminCurrentPass')) $('#adminCurrentPass').value = '';
+      if ($('#adminNewPass')) $('#adminNewPass').value = '';
+      if ($('#adminNewPass2')) $('#adminNewPass2').value = '';
+      if ($('#adminNewUser')) $('#adminNewUser').value = result?.user?.username || username;
+      passwordStatus('Cambios guardados. Úsalos la próxima vez que entres.', 'ok');
+      return load();
     }).catch(error => {
-      passwordStatus(error.message || 'No se pudo cambiar la contraseña.', 'error');
+      passwordStatus(error.message || 'No se pudieron guardar los cambios.', 'error');
     }).finally(() => {
       if (button) button.disabled = false;
     });
@@ -327,7 +339,7 @@
     $('#adminLogout')?.addEventListener('click', onLogout);
     $('#adminSwitchAccount')?.addEventListener('click', onLogout);
     $('#adminRefresh')?.addEventListener('click', () => load(true));
-    $('#adminPasswordForm')?.addEventListener('submit', onPasswordSubmit);
+    $('#adminCredentialsForm')?.addEventListener('submit', onCredentialsSubmit);
     $('#adminMayaForm')?.addEventListener('submit', onMayaSubmit);
     $('#adminMayaClear')?.addEventListener('click', () => {
       mayaChat = [{ role: 'assistant', text: MAYA_GREETING }];

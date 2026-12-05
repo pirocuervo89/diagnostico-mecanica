@@ -16,12 +16,17 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      # Cuenta administradora de la app desplegada. Si se cambia aquí, el
-      # siguiente arranque aplica la nueva clave aunque la cuenta ya exista.
+      # Cuenta admin de recuperación. Solo se aplica si aún no hay ningún
+      # administrador o si se activa ADMIN_FORCE_RESET=1; los cambios hechos
+      # en Admin → Seguridad se conservan al reiniciar.
       - key: ADMIN_USERNAME
         value: admin
       - key: ADMIN_PASSWORD
         value: "200"
+      # Recuperación: descomenta estas dos líneas, reinicia y vuelve a
+      # comentarlas para no pisar los cambios del panel.
+      # - key: ADMIN_FORCE_RESET
+      #   value: "1"
       # El refresco de precios corre mientras el servicio está despierto.
       - key: PRICE_SYNC
         value: "1"

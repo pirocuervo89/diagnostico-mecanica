@@ -2567,24 +2567,27 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <div class="panel-head">
           <div>
             <span class="eyebrow"><i></i> SEGURIDAD</span>
-            <h3>Cambiar contraseña</h3>
-            <p class="muted">Cambia la clave de la cuenta administradora desde aquí. Se cerrarán las demás sesiones abiertas; esta seguirá activa.</p>
+            <h3>Usuario y contraseña</h3>
+            <p class="muted">Cambia el nombre de acceso y la clave de la cuenta administradora. Se cerrarán las demás sesiones; esta seguirá activa.</p>
           </div>
         </div>
-        <form id="adminPasswordForm" class="admin-form">
+        <form id="adminCredentialsForm" class="admin-form">
+          <label>Usuario
+            <input id="adminNewUser" type="text" placeholder="3-24 letras minúsculas o números" autocomplete="username" minlength="3" maxlength="24" pattern="[a-z0-9]{3,24}" title="Entre 3 y 24 letras minúsculas o números, sin espacios ni símbolos" required>
+          </label>
           <label>Contraseña actual
             <input id="adminCurrentPass" type="password" placeholder="Tu contraseña actual" autocomplete="current-password" maxlength="200" required>
           </label>
           <label>Nueva contraseña
-            <input id="adminNewPass" type="password" placeholder="Mínimo 3 caracteres" autocomplete="new-password" minlength="3" maxlength="200" required>
+            <input id="adminNewPass" type="password" placeholder="Dejar vacío para no cambiarla" autocomplete="new-password" minlength="3" maxlength="200">
           </label>
           <label>Repite la nueva contraseña
-            <input id="adminNewPass2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password" minlength="3" maxlength="200" required>
+            <input id="adminNewPass2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password" minlength="3" maxlength="200">
           </label>
-          <button class="btn primary" type="submit"><svg class="ic"><use href="#i-lock"></use></svg> Guardar contraseña</button>
+          <button class="btn primary" type="submit"><svg class="ic"><use href="#i-lock"></use></svg> Guardar cambios</button>
         </form>
         <div id="adminPasswordStatus" class="form-status" role="status" aria-live="polite"></div>
-        <p id="adminPasswordEnvNote" class="admin-footnote hidden">Este servidor tiene ADMIN_PASSWORD configurada: al reiniciar, esa variable vuelve a imponer su contraseña. Cámbiala también en el panel de Render.</p>
+        <p id="adminPasswordEnvNote" class="admin-footnote hidden">ADMIN_USERNAME/ADMIN_PASSWORD están definidas en el servidor. Solo se aplican al crear la cuenta o si activas ADMIN_FORCE_RESET=1; los cambios de aquí se conservan al reiniciar.</p>
       </div>
 
       <div class="panel admin-maya">
@@ -2744,7 +2747,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/scan.js?v=20261122a"></script>
 <script src="/js/garage.js?v=20261122b"></script>
 <script src="/js/testigos.js?v=20261120b"></script>
-<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a2"></script>
+<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a3"></script>
 <script>
 (function () {
   // Glow interactivo: sigue el cursor en tarjetas y paneles.
