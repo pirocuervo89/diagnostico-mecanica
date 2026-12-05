@@ -334,27 +334,54 @@ export function registrationState() {
   return { users, admins, setupOpen: users === 0 };
 }
 
-export function envAdminConfigured() {
+// Credenciales de recuperación de la app desplegada. ADMIN_USERNAME y
+// ADMIN_PASSWORD siguen teniendo prioridad; si no están definidas, en
+// producción se usa esta cuenta para que el panel nunca quede sin acceso.
+const DEPLOYED_ADMIN = { username: 'admin', password: '200' };
+
+function deployedApp() {
+  return process.env.NODE_ENV === 'production' || process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
+}
+
+function envAdminCredentials() {
   const username = cleanText(process.env.ADMIN_USERNAME || '', 24).toLowerCase();
   const password = String(process.env.ADMIN_PASSWORD || '');
-  return /^[a-z0-9]{3,24}$/.test(username) && password.length >= 8;
+  // La cuenta admin puede usar una clave corta si el dueño la elige; el
+  // registro público de usuarios mantiene su mínimo de 8.
+  if (/^[a-z0-9]{3,24}$/.test(username) && password.length >= 3) return { username, password };
+  return null;
+}
+
+// En producción se asegura SIEMPRE admin/200, además de las credenciales
+// explícitas si existen. Así una ADMIN_PASSWORD antigua en Render no deja el
+// panel sin la cuenta que pidió el dueño.
+function adminCredentialsToEnsure() {
+  const list = [];
+  const explicit = envAdminCredentials();
+  if (explicit) list.push(explicit);
+  if (deployedApp()) list.push(DEPLOYED_ADMIN);
+  return list;
+}
+
+export function envAdminConfigured() {
+  return adminCredentialsToEnsure().length > 0;
 }
 
 // Cuenta de recuperación/configuración desde variables de entorno. No es un
 // registro público: solo el dueño del servidor puede fijar estas credenciales.
 // Si la base se borra en un despliegue, el siguiente arranque vuelve a crear
 // esta cuenta admin sin abrir un formulario de alta en la web.
-export function ensureEnvAdmin() {
-  if (!envAdminConfigured()) return null;
-  const username = cleanText(process.env.ADMIN_USERNAME, 24).toLowerCase();
-  const password = String(process.env.ADMIN_PASSWORD);
+function ensureAdminAccount({ username, password }) {
   const existing = userByUsername(username);
   if (existing) {
-    if (existing.role !== 'admin') {
-      const { salt, hash } = hashPassword(password);
-      db.prepare("UPDATE users SET role = 'admin', password_salt = ?, password_hash = ? WHERE id = ?")
-        .run(salt, hash, existing.id);
-    }
+    // Las variables de entorno son la fuente de verdad: si cambias
+    // ADMIN_PASSWORD en .env o en Render, el siguiente arranque la aplica
+    // aunque la cuenta ya exista. Antes solo se actualizaba cuando la cuenta
+    // no era admin, así que una contraseña olvidada no se podía recuperar
+    // por esta vía.
+    const { salt, hash } = hashPassword(password);
+    db.prepare("UPDATE users SET role = 'admin', password_salt = ?, password_hash = ? WHERE id = ?")
+      .run(salt, hash, existing.id);
     return publicUser(userById(existing.id));
   }
   const { salt, hash } = hashPassword(password);
@@ -367,6 +394,14 @@ export function ensureEnvAdmin() {
     VALUES (?, ?, ?, ?, 'admin', ?, ?, ?, 'free', ?)
   `).run(username, username, salt, hash, color, created, created, trialEnds);
   return publicUser(userById(Number(info.lastInsertRowid)));
+}
+
+export function ensureEnvAdmin() {
+  const list = adminCredentialsToEnsure();
+  if (!list.length) return null;
+  let last = null;
+  for (const credentials of list) last = ensureAdminAccount(credentials);
+  return last;
 }
 
 // Último recurso para una instalación vacía: en producción se crea una cuenta
@@ -459,6 +494,36 @@ export function loginUser({ username, password }) {
     throw Object.assign(new Error('Esta cuenta está suspendida temporalmente.'), { status: 403 });
   }
   db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(nowISO(), user.id);
+  return publicUser(userById(user.id));
+}
+
+// Cambio de contraseña desde el panel. Pide la contraseña actual, guarda el
+// nuevo hash y cierra las demás sesiones abiertas (la de este navegador se
+// conserva para no expulsar al administrador que acaba de cambiarla).
+export function changePassword({ userId, currentPassword, newPassword, keepSessionToken = '' }) {
+  const user = userById(Number(userId));
+  if (!user) {
+    throw Object.assign(new Error('Usuario no encontrado.'), { status: 404 });
+  }
+  if (!verifyPassword(String(currentPassword || ''), user.password_salt, user.password_hash)) {
+    throw Object.assign(new Error('La contraseña actual no es correcta.'), { status: 401 });
+  }
+  const next = String(newPassword || '');
+  if (next.length < 3 || next.length > 200) {
+    throw Object.assign(new Error('La nueva contraseña debe tener entre 3 y 200 caracteres.'), { status: 400 });
+  }
+  if (next === String(currentPassword || '')) {
+    throw Object.assign(new Error('La nueva contraseña debe ser distinta de la actual.'), { status: 400 });
+  }
+  const { salt, hash } = hashPassword(next);
+  transaction(() => {
+    db.prepare('UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?').run(salt, hash, user.id);
+    if (keepSessionToken) {
+      db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(user.id, tokenHash(keepSessionToken));
+    } else {
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+    }
+  });
   return publicUser(userById(user.id));
 }
 

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  userFromSession, loginUser, createSession, deleteSession,
+  userFromSession, loginUser, createSession, deleteSession, changePassword,
   registrationState, ensureEnvAdmin, envAdminConfigured, visitStats
 } from '../lib/forum_db.js';
 import { getGA4Data } from '../lib/ga4_api.js';
@@ -230,6 +230,23 @@ router.post('/logout', (req, res) => {
   deleteSession(raw);
   clearSessionCookie(res, isSecureRequest(req));
   res.json({ ok: true });
+});
+
+// Cambio de contraseña desde el panel, sin pasar por la terminal ni por
+// variables de entorno. Se conserva la sesión actual y se cierran las demás.
+router.post('/password', requireAdmin, limited('admin-password', 10, 15 * 60 * 1000), (req, res) => {
+  try {
+    const keepSessionToken = parseCookies(req.headers.cookie || '')[COOKIE] || '';
+    const user = changePassword({
+      userId: req.adminUser.id,
+      currentPassword: req.body?.currentPassword,
+      newPassword: req.body?.newPassword,
+      keepSessionToken
+    });
+    res.json({ ok: true, user: publicAdminUser(user) });
+  } catch (error) {
+    res.status(error.status || 400).json({ error: error.message || 'No se pudo cambiar la contraseña.' });
+  }
 });
 
 router.get('/metrics', requireAdmin, async (_req, res) => {

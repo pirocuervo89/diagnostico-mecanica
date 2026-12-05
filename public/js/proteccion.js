@@ -524,22 +524,42 @@
   }
 
   function shareLocation() {
-    if (!navigator.geolocation) {
+    if (!navigator.geolocation && !window.Ruta?.ubicacion) {
       toast('Tu navegador no permite compartir la ubicación.');
       return;
     }
     toast('Pidiendo ubicación…');
-    navigator.geolocation.getCurrentPosition(position => {
-      const lat = position.coords.latitude.toFixed(6);
-      const lon = position.coords.longitude.toFixed(6);
-      const url = `https://www.google.com/maps?q=${lat},${lon}`;
+    const abrir = (lat, lon) => {
+      const url = `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lon).toFixed(6)}`;
       const text = `Estoy en el coche y necesito ayuda. Mi ubicación: ${url}`;
       window.open(waLink(text), '_blank', 'noopener');
-    }, () => toast('No se ha podido obtener la ubicación. Revisa los permisos del navegador.'), {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 60000
-    });
+    };
+    const pedirDirecto = respaldo => {
+      if (!navigator.geolocation) {
+        if (respaldo) abrir(respaldo.lat, respaldo.lon);
+        else toast('No se ha podido obtener la ubicación. Revisa los permisos del navegador.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        position => abrir(position.coords.latitude, position.coords.longitude),
+        () => {
+          if (respaldo) abrir(respaldo.lat, respaldo.lon);
+          else toast('No se ha podido obtener la ubicación. Revisa los permisos del navegador.');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    };
+    // Reutiliza el GPS global de la app: si ya hay un fix reciente no se
+    // espera a un arranque en frío desde esta pestaña.
+    const compartido = window.Ruta?.ubicacion?.({ timeout: 10000 });
+    if (compartido) {
+      compartido.then(fija => {
+        if (fija && fija.fuente === 'real') abrir(fija.lat, fija.lon);
+        else pedirDirecto(fija);
+      }).catch(() => pedirDirecto(null));
+    } else {
+      pedirDirecto(null);
+    }
   }
 
   function bindTriage() {

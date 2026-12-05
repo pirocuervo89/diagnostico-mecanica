@@ -16,6 +16,12 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
+      # Cuenta administradora de la app desplegada. Si se cambia aquí, el
+      # siguiente arranque aplica la nueva clave aunque la cuenta ya exista.
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        value: "200"
       # El refresco de precios corre mientras el servicio está despierto.
       - key: PRICE_SYNC
         value: "1"
@@ -35,7 +41,9 @@ services:
       # conserva las cuentas, los coches y las facturas entre versiones.
       - key: DB_BACKUP_BUCKET
         value: mecanica-db
-      # Secretas — añadir SOLO en el panel de Render (Environment), nunca aquí:
+      # Secretas — añadir SOLO en el panel de Render (Environment), nunca aquí.
+      # ADMIN_USERNAME/ADMIN_PASSWORD no son secretas: son el acceso pedido por
+      # el dueño y por eso van en este archivo.
       # SUPABASE_URL=https://xxxx.supabase.co
       # SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi...
       # STRIPE_SECRET_KEY=sk_live_...        (clave Live, no de test, para cobrar de verdad)

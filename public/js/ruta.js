@@ -677,16 +677,18 @@
       decir('Atención: vas por encima del límite. Reduce la velocidad.');
     }
 
-    if (!yo) {
+    // El GPS puede estar activo en cualquier pestaña, antes de que exista el
+    // mapa. La posición se guarda igual; los marcadores se crean al abrirlo.
+    if (!yo && mapa) {
       yo = L.marker([lat, lon], { icon: iconoYo(), zIndexOffset: 500 }).addTo(mapa);
       halo = L.circle([lat, lon], { radius: Math.min(accuracy || 25, 200), color: '#38e1ff', weight: 1, fillColor: '#38e1ff', fillOpacity: .12 }).addTo(mapa);
       if (!destino) mapa.setView([lat, lon], 16);
-    } else {
+    } else if (yo) {
       yo.setLatLng([lat, lon]);
       halo.setLatLng([lat, lon]);
       halo.setRadius(Math.min(ultimaPrecision || 25, 200));
     }
-    girarCoche(yo.getElement(), rumbo);
+    girarCoche(yo?.getElement(), rumbo);
     // Rumbo arriba: el mapa gira con el coche. Solo con velocidad suficiente
     // para que el temblor del GPS no maree el mapa parado en un semáforo.
     if (rumboAuto && navegando && velocidad > 6) seguirRumbo();
@@ -700,7 +702,7 @@
       seguirRuta(lat, lon);
       // Zoom según velocidad: de cerca en ciudad, abierto en autovía, sin que
       // el usuario tenga que tocar el mapa mientras conduce.
-      if (siguiendo) {
+      if (siguiendo && mapa) {
         const z = zoomPorVelocidad(velocidad);
         // Modo primera persona: el coche queda en la parte inferior del mapa.
         // Se desplaza el centro hacia arriba para que la carretera quede delante.
@@ -709,7 +711,7 @@
         const target = mapa.containerPointToLatLng([px.x, px.y + offset]);
         mapa.setView(target, z, { animate: true, duration: 0.5 });
       }
-    } else if (siguiendo) {
+    } else if (siguiendo && mapa) {
       mapa.setView([lat, lon], 16, { animate: true });
     }
     vigilarAvisos(lat, lon);
@@ -3310,7 +3312,7 @@
     const activo = guiaCarril.activo;
     carrilGuiaOffset3d = activo;
     carrilTexto3d = guiaCarril.texto;
-    mostrarFlechasCarril3d = Boolean(navegando && rutaActiva());
+    mostrarFlechasCarril3d = Boolean(navegando && (rutaActiva() || vistaArActiva));
     ctx3d.save();
     ctx3d.lineJoin = 'round';
     const banda = (extra, color) => {
@@ -7643,6 +7645,9 @@
 
   async function reportar(kind) {
     const hoja = view.querySelector('#rutaReporte');
+    // El aviso puede pedirse desde el chat o desde otra pestaña antes de
+    // abrir el mapa: se reutiliza el GPS global y se espera un fix reciente.
+    if (!ultimaPos) await window.Ruta?.ubicacion?.({ timeout: 10000 });
     if (!ultimaPos) {
       avisar('Esperando al GPS: sin tu posición no puedo situar el aviso.', 'aviso', 6000);
       return;
@@ -7946,6 +7951,62 @@
     }
   }, 4000);
 
+  // GPS en todas las pestañas: si el permiso ya está concedido, el reloj de
+  // posición se enciende al abrir la app y no solo al entrar en ruta. Así el
+  // chat, protección e incidentes tienen posición aunque nunca se abra el mapa.
+  // Si el permiso aún no se ha pedido, no se pide solo: se espera a la vista GPS.
+  function arranqueGpsGlobal() {
+    if (!navigator.geolocation || !navigator.permissions?.query) return;
+    const arrancar = () => { if (!gpsIniciado) arrancarGps(); };
+    navigator.permissions.query({ name: 'geolocation' })
+      .then(permiso => {
+        if (permiso.state === 'granted') arrancar();
+        permiso.addEventListener?.('change', () => { if (permiso.state === 'granted') arrancar(); });
+      })
+      .catch(() => { /* sin Permissions API se enciende al abrir el GPS */ });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arranqueGpsGlobal);
+  else arranqueGpsGlobal();
+
+  // Indicador de GPS en la cabecera: resume el estado en cualquier pestaña y
+  // en móvil. Si está apagado no pide permiso solo: el toque del usuario es
+  // el gesto que autoriza la petición.
+  const pillGps = document.getElementById('gpsPill');
+  function pintarPillGps() {
+    if (!pillGps) return;
+    const texto = pillGps.querySelector('span');
+    const edad = ultimoFix ? Date.now() - ultimoFix : null;
+    let estado, etiqueta, titulo;
+    if (ultimaPos && ultimaPosFuente === 'real' && edad !== null && edad < 30000) {
+      estado = 'activo';
+      etiqueta = ultimaPrecision ? `GPS ±${Math.round(ultimaPrecision)} m` : 'GPS activo';
+      titulo = `GPS activo${ultimaPrecision ? ` · precisión ±${Math.round(ultimaPrecision)} m` : ''}`
+        + `${velocidad >= 2 ? ` · ${Math.round(velocidad)} km/h` : ''}. Toca para abrir la ruta.`;
+    } else if (gpsIniciado) {
+      estado = 'buscando';
+      etiqueta = ultimaPosFuente === 'guardada' ? 'GPS · última posición' : 'GPS buscando…';
+      titulo = ultimaPosFuente === 'guardada'
+        ? 'Sin señal ahora mismo: se muestra la última posición conocida. Toca para abrir la ruta.'
+        : 'Buscando señal GPS. Toca para abrir la ruta y ver el mapa.';
+    } else {
+      estado = 'apagado';
+      etiqueta = 'Activar GPS';
+      titulo = 'GPS apagado. Toca para activarlo y abrir la ruta.';
+    }
+    pillGps.dataset.estado = estado;
+    if (texto) texto.textContent = etiqueta;
+    pillGps.title = titulo;
+    pillGps.setAttribute('aria-label', titulo);
+  }
+  if (pillGps) {
+    pintarPillGps();
+    setInterval(pintarPillGps, 2000);
+    pillGps.addEventListener('click', () => {
+      window.showView?.('ruta');
+      if (!gpsIniciado) arrancarGps();
+    });
+  }
+
   window.Ruta = {
     ir: (lat, lon, nombre) => { window.showView?.('ruta'); setTimeout(() => fijarDestino(lat, lon, nombre), 700); },
     irA,
@@ -8007,21 +8068,52 @@
       const p = mapa.containerPointToLatLng(mapa.getSize().divideBy(2));
       return { errorMetros: Math.round(distancia(c.lat, c.lng, p.lat, p.lng)) };
     },
+    // Posición para cualquier pestaña: reutiliza el fix del GPS global y, si
+    // aún no hay uno, lo pide y espera. Devuelve null si no se puede.
+    ubicacion: (opciones = {}) => {
+      const espera = Math.max(1000, Number(opciones.timeout) || 10000);
+      const fresca = () => Boolean(ultimaPos && ultimaPosFuente === 'real' && ultimoFix
+        && Date.now() - ultimoFix < 30000);
+      const respuesta = () => (ultimaPos ? {
+        lat: Number(ultimaPos.lat.toFixed(6)),
+        lon: Number(ultimaPos.lon.toFixed(6)),
+        precision: ultimaPrecision ? Math.round(ultimaPrecision) : null,
+        velocidad: Math.round(velocidad),
+        ts: ultimoFix || 0,
+        fuente: ultimaPosFuente || 'guardada'
+      } : null);
+      if (fresca() || !navigator.geolocation) return Promise.resolve(respuesta());
+      if (!gpsIniciado) arrancarGps();
+      else if (ultimaPosFuente !== 'real') iniciarSondeoGps();
+      return new Promise(resolver => {
+        const t0 = Date.now();
+        const esperarFix = () => {
+          if (fresca() || Date.now() - t0 >= espera) { resolver(respuesta()); return; }
+          setTimeout(esperarFix, 250);
+        };
+        esperarFix();
+      });
+    },
     // Estado mínimo para que Maya sepa dónde está el coche y adónde va.
     // Sin datos de GPS no devuelve posición inventada.
-    estado: () => ({
-      posicion: ultimaPos ? { lat: Number(ultimaPos.lat.toFixed(5)), lon: Number(ultimaPos.lon.toFixed(5)) } : null,
-      destino: destinoCoord ? { lat: Number(destinoCoord.lat.toFixed(5)), lon: Number(destinoCoord.lon.toFixed(5)), nombre: nombreDestino || '' } : null,
-      navegando: Boolean(navegando),
-      precision: ultimaPrecision ? Math.round(ultimaPrecision) : null,
-      gpsPerdido: Boolean(gpsPerdido),
-      fuente: ultimaPosFuente || null,
-      origen: origenRuta ? {
-        lat: Number(origenRuta.lat.toFixed(5)),
-        lon: Number(origenRuta.lon.toFixed(5)),
-        tipo: origenRuta.tipo,
-        ts: origenRuta.ts || null
-      } : null
-    })
+    estado: () => {
+      const edadMs = ultimoFix ? Math.max(0, Date.now() - ultimoFix) : null;
+      return {
+        posicion: ultimaPos ? { lat: Number(ultimaPos.lat.toFixed(5)), lon: Number(ultimaPos.lon.toFixed(5)) } : null,
+        destino: destinoCoord ? { lat: Number(destinoCoord.lat.toFixed(5)), lon: Number(destinoCoord.lon.toFixed(5)), nombre: nombreDestino || '' } : null,
+        navegando: Boolean(navegando),
+        precision: ultimaPrecision ? Math.round(ultimaPrecision) : null,
+        gpsPerdido: Boolean(gpsPerdido),
+        fuente: ultimaPosFuente || null,
+        velocidad: ultimaPos ? Math.round(velocidad) : null,
+        edadMs,
+        origen: origenRuta ? {
+          lat: Number(origenRuta.lat.toFixed(5)),
+          lon: Number(origenRuta.lon.toFixed(5)),
+          tipo: origenRuta.tipo,
+          ts: origenRuta.ts || null
+        } : null
+      };
+    }
   };
 })();

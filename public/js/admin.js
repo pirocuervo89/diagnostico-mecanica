@@ -123,6 +123,9 @@
       panel?.classList.remove('hidden');
       if ($('#adminWhoName')) $('#adminWhoName').textContent = data.user?.displayName || data.user?.username || 'Administrador';
       if ($('#adminWhoRole')) $('#adminWhoRole').textContent = data.user?.role || 'admin';
+      // Si ADMIN_PASSWORD está puesta en el servidor, esa variable manda al
+      // reiniciar: se avisa para que nadie crea que el cambio es definitivo.
+      $('#adminPasswordEnvNote')?.classList.toggle('hidden', !data.bootstrapConfigured);
       if (Date.now() - state.metricsAt > 60_000) loadMetrics();
       return;
     }
@@ -210,6 +213,41 @@
     });
   }
 
+  function passwordStatus(message = '', type = '') {
+    const box = $('#adminPasswordStatus');
+    if (!box) return;
+    box.className = `form-status ${type}`.trim();
+    box.textContent = message;
+  }
+
+  function onPasswordSubmit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const current = $('#adminCurrentPass')?.value || '';
+    const next = $('#adminNewPass')?.value || '';
+    const repeat = $('#adminNewPass2')?.value || '';
+    if (next.length < 3) {
+      return passwordStatus('La nueva contraseña debe tener al menos 3 caracteres.', 'error');
+    }
+    if (next !== repeat) {
+      return passwordStatus('Las dos contraseñas nuevas no coinciden.', 'error');
+    }
+    if (next === current) {
+      return passwordStatus('La nueva contraseña debe ser distinta de la actual.', 'error');
+    }
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    passwordStatus('Guardando…');
+    post('/api/admin/password', { currentPassword: current, newPassword: next }).then(() => {
+      form.reset();
+      passwordStatus('Contraseña actualizada. Las demás sesiones se han cerrado.', 'ok');
+    }).catch(error => {
+      passwordStatus(error.message || 'No se pudo cambiar la contraseña.', 'error');
+    }).finally(() => {
+      if (button) button.disabled = false;
+    });
+  }
+
   function readMayaChat() {
     try {
       const parsed = JSON.parse(localStorage.getItem(MAYA_KEY) || '[]');
@@ -289,6 +327,7 @@
     $('#adminLogout')?.addEventListener('click', onLogout);
     $('#adminSwitchAccount')?.addEventListener('click', onLogout);
     $('#adminRefresh')?.addEventListener('click', () => load(true));
+    $('#adminPasswordForm')?.addEventListener('submit', onPasswordSubmit);
     $('#adminMayaForm')?.addEventListener('submit', onMayaSubmit);
     $('#adminMayaClear')?.addEventListener('click', () => {
       mayaChat = [{ role: 'assistant', text: MAYA_GREETING }];

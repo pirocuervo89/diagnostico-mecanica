@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#08090b">
   <link rel="preload" href="/fonts/fonts.css" as="style">
-  <link rel="preload" href="/css/app.css?v=20261127c1" as="style">
+  <link rel="preload" href="/css/app.css?v=20261205a1" as="style">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,7 +20,7 @@
   <meta name="stripe-payment-link" content="https://buy.stripe.com/eVqeVf0nGdCQ4bcfvI9oc00">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/fonts/fonts.css">
-  <link rel="stylesheet" href="/css/app.css?v=20261127c1">
+  <link rel="stylesheet" href="/css/app.css?v=20261205a1">
   <link rel="stylesheet" href="/css/vision.css?v=20261105c">
   <link rel="stylesheet" href="/css/tutorials.css?v=20261124a1">
   <link rel="stylesheet" href="/css/reforma.css?v=20261127a2">
@@ -261,6 +261,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <span class="status-pill"><i></i> Núcleo local activo</span>
     <button class="btn primary sm" data-view="diagnostico" type="button">Nuevo diagnóstico</button>
   </div>
+
+  <button id="gpsPill" class="gps-pill" type="button" data-estado="apagado" title="Estado del GPS" aria-label="Estado del GPS">
+    <i></i><span>GPS</span>
+  </button>
 
   <button id="menuBtn" class="icon-btn" aria-label="Abrir menú" aria-expanded="false" type="button">
     <svg class="ic"><use href="#i-menu"></use></svg>
@@ -2559,6 +2563,30 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </div>
       </div>
 
+      <div class="panel admin-security">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow"><i></i> SEGURIDAD</span>
+            <h3>Cambiar contraseña</h3>
+            <p class="muted">Cambia la clave de la cuenta administradora desde aquí. Se cerrarán las demás sesiones abiertas; esta seguirá activa.</p>
+          </div>
+        </div>
+        <form id="adminPasswordForm" class="admin-form">
+          <label>Contraseña actual
+            <input id="adminCurrentPass" type="password" placeholder="Tu contraseña actual" autocomplete="current-password" maxlength="200" required>
+          </label>
+          <label>Nueva contraseña
+            <input id="adminNewPass" type="password" placeholder="Mínimo 3 caracteres" autocomplete="new-password" minlength="3" maxlength="200" required>
+          </label>
+          <label>Repite la nueva contraseña
+            <input id="adminNewPass2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password" minlength="3" maxlength="200" required>
+          </label>
+          <button class="btn primary" type="submit"><svg class="ic"><use href="#i-lock"></use></svg> Guardar contraseña</button>
+        </form>
+        <div id="adminPasswordStatus" class="form-status" role="status" aria-live="polite"></div>
+        <p id="adminPasswordEnvNote" class="admin-footnote hidden">Este servidor tiene ADMIN_PASSWORD configurada: al reiniciar, esa variable vuelve a imponer su contraseña. Cámbiala también en el panel de Render.</p>
+      </div>
+
       <div class="panel admin-maya">
         <div class="panel-head">
           <div>
@@ -2707,7 +2735,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/visual-glow.js?v=20261116c"></script>
 <script src="/js/tienda.js?v=20261121c"></script>
 <script src="/js/planes.js?v=20261113a"></script>
-<script src="/js/app.js?v=20261129b1"></script>
+<script src="/js/app.js?v=20261205a1"></script>
 <script src="/js/centinela.js?v=20261130a1"></script>
 <script src="/js/scroll-debug.js?v=20261111a" defer></script>
 <script src="/js/lighting.js?v=20261105b"></script>
@@ -2716,7 +2744,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/scan.js?v=20261122a"></script>
 <script src="/js/garage.js?v=20261122b"></script>
 <script src="/js/testigos.js?v=20261120b"></script>
-<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261129b3"></script>
+<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a2"></script>
 <script>
 (function () {
   // Glow interactivo: sigue el cursor en tarjetas y paneles.
@@ -2786,7 +2814,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
     if ((location.hash || '').replace('#', '') === 'ruta') cargarRuta();
   })();
   </script>
-  <script src="/js/ruta.js?v=20261129a8"></script>
+  <script src="/js/ruta.js?v=20261205a2"></script>
   <script src="/js/maya-incidente.js?v=20261120c"></script>
 </body>
 </html>

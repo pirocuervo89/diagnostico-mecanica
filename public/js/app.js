@@ -2798,6 +2798,18 @@ async function manejarComandoVoz(texto) {
     window.Ruta?.reportar?.(map[kind] || kind);
     addBubble('Reportando incidencia.', 'assistant'); return true;
   }
+  // Posición desde el chat, sin abrir la pestaña Ruta: usa el GPS global.
+  if (/^(donde estoy|donde me encuentro|mi ubicacion|mi posicion|que sitio es este)$/.test(n)) {
+    addBubble('Buscando tu posición…', 'assistant');
+    const pos = await window.Ruta?.ubicacion?.({ timeout: 9000 });
+    if (!pos) {
+      addBubble('Aún no tengo tu posición. Activa el GPS en la cabecera y sal al exterior un momento.', 'assistant');
+      return true;
+    }
+    const enlace = `https://www.openstreetmap.org/?mlat=${pos.lat}&mlon=${pos.lon}#map=17/${pos.lat}/${pos.lon}`;
+    addBubble(`Estás en ${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}${pos.precision ? ` (±${pos.precision} m)` : ''}. <a href="${enlace}" target="_blank" rel="noopener">Ver en el mapa</a>`, 'assistant');
+    return true;
+  }
   return false;
 }
 

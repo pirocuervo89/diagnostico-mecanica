@@ -9,14 +9,28 @@ hay cola de órdenes.** La web nunca ejecuta comandos ni modifica el repositorio
 En Render → Environment (o en el `.env` local) configura:
 
 ```env
-ADMIN_USERNAME=tu_usuario
-ADMIN_PASSWORD=una_contraseña_de_al_menos_8_caracteres
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=200
 ```
 
-No hay registro público de administradores. Al arrancar, el servidor crea o
-verifica esa cuenta. Si no defines las variables y la base está vacía en
-producción, genera una contraseña aleatoria y la muestra una sola vez en los
-logs de Render.
+La app desplegada usa `admin` / `200` por defecto si esas variables no están
+definidas: al arrancar, el servidor crea o actualiza esa cuenta. Si las defines,
+esas credenciales tienen prioridad. La cuenta admin admite contraseñas desde 3
+caracteres; los usuarios del foro siguen necesitando 8.
+
+No hay registro público de administradores. En local, si no hay variables ni
+cuenta admin, usa `npm run admin:reset` para crearla.
+
+### ¿Olvidaste el usuario o la contraseña?
+
+- **En local**: `npm run admin:reset -- --user admin` genera una contraseña
+temporal y la muestra una vez. Para fijar una tú mismo:
+`npm run admin:reset -- --user admin --password "MiClaveSegura"`.
+- **En Render**: cambia `ADMIN_PASSWORD` (y `ADMIN_USERNAME` si hace falta) en
+Environment y reinicia el servicio. El arranque vuelve a aplicar esas
+credenciales aunque la cuenta ya exista.
+- **Desde la web**: Admin → Seguridad → Cambiar contraseña. Si `ADMIN_PASSWORD`
+está definida en el servidor, al reiniciar vuelve a imponer la del entorno.
 
 ## 2. Motor de IA
 

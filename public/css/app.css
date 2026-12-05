@@ -200,6 +200,55 @@ body {
 }
 @keyframes blink { 50% { opacity: .35; } }
 
+/* Estado del GPS en la cabecera: se ve en todas las pestañas y en móvil,
+   donde .topbar-actions se oculta. Nunca pide permiso por sí solo. */
+.gps-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .04);
+  color: var(--muted);
+  font: 700 10px/1 var(--font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.gps-pill i {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--muted-2, #6b7280);
+  transition: background .2s ease;
+}
+.gps-pill[data-estado="activo"] {
+  color: #bff7d6;
+  border-color: rgba(53, 208, 127, .45);
+  background: rgba(53, 208, 127, .1);
+}
+.gps-pill[data-estado="activo"] i {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(53, 208, 127, .16);
+  animation: blink 2.4s ease-in-out infinite;
+}
+.gps-pill[data-estado="buscando"] {
+  color: #ffe3ab;
+  border-color: rgba(243, 156, 18, .45);
+  background: rgba(243, 156, 18, .1);
+}
+.gps-pill[data-estado="buscando"] i {
+  background: var(--accent-bright, #f39c12);
+  animation: blink 1s ease-in-out infinite;
+}
+.gps-pill[data-estado="apagado"] { opacity: .8; }
+.gps-pill[data-estado="apagado"] i { background: #e35d5d; }
+.gps-pill:hover { color: var(--text); }
+@media (max-width: 560px) {
+  .gps-pill { padding: 9px 10px; font-size: 9px; }
+}
+
 .icon-btn {
   display: none;
   border: 1px solid var(--line);
