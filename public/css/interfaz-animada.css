@@ -10,17 +10,52 @@ button:active, .btn:active, .shop-cat:active, .shop-sub:active {
   transform: scale(.96);
 }
 button:hover, .btn:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.1) drop-shadow(0 0 12px var(--acneon));
 }
 .btn.primary, .shop-cat.active, .shop-sub.active {
-  box-shadow: 0 8px 24px -10px rgba(56, 225, 255, .6);
+  box-shadow: 0 8px 24px -10px rgba(56, 225, 255, .6),
+    0 0 20px var(--acneon-glow);
 }
 .btn.primary:hover {
-  box-shadow: 0 12px 30px -8px rgba(56, 225, 255, .8);
+  box-shadow: 0 12px 30px -8px rgba(56, 225, 255, .8),
+    0 0 30px var(--acneon-glow),
+    0 0 40px var(--accent-glow);
   transform: translateY(-1px);
 }
 .btn.primary:active {
   transform: scale(.97) translateY(0);
+  box-shadow: 0 4px 12px -4px rgba(56, 225, 255, .5);
+}
+
+/* --- Efecto pulse en botones primarios activos --- */
+.btn.primary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- Chips y botones secundarios --- */
+.chip, .shop-related-card, .ruta-alt, .ruta-reciente {
+  transition: transform .12s ease, background .15s ease, border-color .15s ease;
+}
+.chip:active, .shop-related-card:active, .ruta-alt:active, .ruta-reciente:active {
+  transform: scale(.95);
+}
+.chip:hover {
+  background: rgba(56, 225, 255, .12);
+  border-color: rgba(56, 225, 255, .4);
+}
+
+/* --- Efecto glow en chips hover --- */
+.chip:hover::after {
+  content: '';
+  position: absolute; inset: -4px; border-radius: 16px;
+  border: 1px solid var(--acneon);
+  z-index: -1;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+.chip:hover::after {
+  opacity: .3;
 }
 
 /* --- Chips y botones secundarios --- */
