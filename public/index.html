@@ -95,7 +95,12 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       if (!document.body || document.getElementById('nxAbrirApp')) return;
       var caja = document.createElement('div');
       caja.id = 'nxAbrirApp';
-      caja.style.cssText = 'position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99999;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:999px;border:1px solid rgba(120,220,255,.55);background:#0b2a38;color:#e8f8ff;box-shadow:0 6px 20px rgba(0,0,0,.35);font:700 13px system-ui,sans-serif';
+      // En móvil la barra inferior ocupa el borde: el aviso va por encima y con
+      // z-index menor para no taparla ni robar el toque a sus pestañas.
+      var abajo = window.matchMedia('(max-width: 900px)').matches
+        ? 'calc(86px + env(safe-area-inset-bottom,0px))'
+        : 'calc(12px + env(safe-area-inset-bottom,0px))';
+      caja.style.cssText = 'position:fixed;right:12px;bottom:' + abajo + ';z-index:70;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:999px;border:1px solid rgba(120,220,255,.55);background:#0b2a38;color:#e8f8ff;box-shadow:0 6px 20px rgba(0,0,0,.35);font:700 13px system-ui,sans-serif';
       var abrir = document.createElement('button');
       abrir.type = 'button';
       abrir.textContent = 'Abrir en la app';
