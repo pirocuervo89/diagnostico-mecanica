@@ -162,11 +162,13 @@ let catalogCache = null;
 /** Catálogo con caché por mtime/tamaño (para la API de precios). */
 export function readCatalog() {
   const stat = fs.statSync(CATALOG_PATH);
-  if (catalogCache && catalogCache.mtimeMs === stat.mtimeMs && catalogCache.size === stat.size) {
+  const stateSig = priceStateSignature();
+  if (catalogCache && catalogCache.mtimeMs === stat.mtimeMs && catalogCache.size === stat.size && catalogCache.stateSig === stateSig) {
     return catalogCache.data;
   }
   const data = readCatalogSync();
-  catalogCache = { mtimeMs: stat.mtimeMs, size: stat.size, data };
+  applyPriceState(data.raw);
+  catalogCache = { mtimeMs: stat.mtimeMs, size: stat.size, stateSig, data };
   return data;
 }
 
@@ -178,8 +180,68 @@ export function readState() {
   }
 }
 
+/**
+ * Fechas, estado y error del refresco de cada ficha. Viven en el estado
+ * (data/price-sync-state.json, fuera de Git), no en el catálogo: así
+ * `data/products.json` solo cambia cuando cambia un precio de verdad y las
+ * comprobaciones sin novedades no dejan el archivo sucio.
+ */
+function stateItemToFields(meta) {
+  if (!meta || typeof meta !== 'object') return null;
+  const fields = {};
+  if ('checkedAt' in meta) fields.priceCheckedAt = meta.checkedAt;
+  if ('status' in meta) fields.priceStatus = meta.status;
+  if ('error' in meta) fields.priceSyncError = meta.error;
+  if ('failedAt' in meta) fields.priceSyncFailedAt = meta.failedAt;
+  if ('retryAfter' in meta) fields.priceRetryAfter = meta.retryAfter;
+  return Object.keys(fields).length ? fields : null;
+}
+
+function fieldsToStateItem(item) {
+  return {
+    checkedAt: item.priceCheckedAt ?? null,
+    status: item.priceStatus ?? null,
+    error: item.priceSyncError ?? null,
+    failedAt: item.priceSyncFailedAt ?? null,
+    retryAfter: item.priceRetryAfter ?? null
+  };
+}
+
+/** Ficha con las fechas y el estado del último refresco, sin mutar la guardada. */
+export function withPriceState(item, meta) {
+  const fields = stateItemToFields(meta);
+  return fields ? { ...item, ...fields } : { ...item };
+}
+
+/** Superpone el estado del refresco sobre un catálogo ya leído. */
+export function applyPriceState(raw) {
+  const list = Array.isArray(raw) ? raw : raw?.productos;
+  const items = readState().items;
+  if (!Array.isArray(list) || !items || typeof items !== 'object') return raw;
+  for (const item of list) {
+    if (!item || !item.id) continue;
+    const fields = stateItemToFields(items[item.id]);
+    if (fields) Object.assign(item, fields);
+  }
+  return raw;
+}
+
+/** Huella del estado para invalidar las cachés que leen el catálogo. */
+export function priceStateSignature() {
+  try {
+    const stat = fs.statSync(STATE_PATH);
+    return `${stat.mtimeMs}:${stat.size}`;
+  } catch {
+    return '';
+  }
+}
+
 async function writeState(patch) {
-  const next = { ...readState(), ...patch, updatedAt: new Date().toISOString() };
+  const current = readState();
+  const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
+  // `items` se acumula: cada pasada añade o actualiza sus fichas sin perder
+  // las anteriores.
+  next.items = { ...(current.items || {}), ...(patch.items || {}) };
   await fsp.writeFile(STATE_PATH, JSON.stringify(next, null, 2) + '\n');
 }
 
@@ -233,7 +295,11 @@ export async function runPriceSync({ limit, maxAgeMs, fetchImpl, dry = false, lo
     if (!locked) return { skipped: 'locked' };
 
     const { raw, list } = readCatalogSync();
+    const stateItems = readState().items || {};
+    // Se decide la caducidad sobre copias con las fechas del estado: así se
+    // respetan los reintentos pendientes sin tocar el catálogo guardado.
     const candidates = list
+      .map(item => withPriceState(item, item && stateItems[item.id]))
       .filter(item => priceIsStale(item, age))
       .sort((a, b) => String(a.priceCheckedAt || '').localeCompare(String(b.priceCheckedAt || '')))
       .slice(0, limit || cfg.batch);
@@ -243,9 +309,11 @@ export async function runPriceSync({ limit, maxAgeMs, fetchImpl, dry = false, lo
       return { checked: 0, updated: 0, remaining: 0 };
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const originalById = new Map(list.map(item => [item && item.id, item]));
     let updated = 0;
+    let changed = 0;
     const failures = [];
+    const metaUpdates = {};
 
     for (const [index, item] of candidates.entries()) {
       try {
@@ -253,6 +321,14 @@ export async function runPriceSync({ limit, maxAgeMs, fetchImpl, dry = false, lo
         if (price) {
           applyPrice(item, price, `Amazon.es · ${item.asin}`, new Date().toISOString());
           updated += 1;
+          const target = originalById.get(item.id);
+          if (target && (String(target.price ?? '') !== price || String(target.priceSource ?? '') !== item.priceSource)) {
+            // Al catálogo solo viaja el precio; fechas y errores van al estado.
+            target.price = price;
+            target.priceSource = item.priceSource;
+            target.priceStatus = 'verified';
+            changed += 1;
+          }
         } else {
           markPriceFailure(item, error);
           failures.push({ id: item.id, error });
@@ -263,16 +339,23 @@ export async function runPriceSync({ limit, maxAgeMs, fetchImpl, dry = false, lo
         failures.push({ id: item.id, error: err.message });
         log(`[${index + 1}/${candidates.length}] error de red · ${String(item.name).slice(0, 50)}`);
       }
+      if (item.id) metaUpdates[item.id] = fieldsToStateItem(item);
       await sleep(700 + Math.random() * 500);
     }
 
-    if (!dry && updated) {
+    // Un fallo o una comprobación sin cambios no reescribe el catálogo: solo
+    // se guarda cuando hay un precio nuevo, así Git no acumula commits de
+    // fechas.
+    if (!dry && changed) {
       const tmp = `${CATALOG_PATH}.tmp-${process.pid}`;
       await fsp.writeFile(tmp, JSON.stringify(raw, null, 2) + '\n');
       await fsp.rename(tmp, CATALOG_PATH);
+      catalogCache = null;
     }
 
-    const remaining = list.filter(item => priceIsStale(item, age)).length;
+    const remaining = list
+      .map(item => withPriceState(item, item && (metaUpdates[item.id] || stateItems[item.id])))
+      .filter(item => priceIsStale(item, age)).length;
     await writeState({
       lastRun: new Date().toISOString(),
       checked: candidates.length,
@@ -280,7 +363,8 @@ export async function runPriceSync({ limit, maxAgeMs, fetchImpl, dry = false, lo
       remaining,
       failed: failures.length,
       failures: failures.slice(0, 20),
-      error: null
+      error: null,
+      items: metaUpdates
     });
     return { checked: candidates.length, updated, remaining, failed: failures.length };
   } catch (err) {
@@ -315,6 +399,8 @@ export function priceSyncStatus() {
       }
     }
   } catch { /* catálogo ilegible */ }
+  // `items` guarda una entrada por ficha: no se devuelve en el resumen.
+  const { items: _syncItems, ...stateSummary } = readState();
   return {
     ...cfg,
     adminToken: undefined,
@@ -328,7 +414,7 @@ export function priceSyncStatus() {
     oldestCheckedAt: oldestCheckedAt || null,
     // Horas que tarda una vuelta completa al catálogo con la cadencia actual.
     cycleHours: Math.round((total / Math.max(1, cfg.batch)) * (cfg.intervalMs / 3600000) * 10) / 10,
-    ...readState()
+    ...stateSummary
   };
 }
 

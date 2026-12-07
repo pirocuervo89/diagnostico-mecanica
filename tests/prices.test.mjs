@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePrice, priceIsStale, applyPrice, hasNumericPrice, markPriceFailure, extractAmazonPrice } from '../src/lib/price_sync.js';
+import { parsePrice, priceIsStale, applyPrice, hasNumericPrice, markPriceFailure, extractAmazonPrice, withPriceState } from '../src/lib/price_sync.js';
 
 test('parsePrice normaliza importes españoles y descarta lo que no es una cifra', () => {
   assert.equal(parsePrice('156,28 €'), '156,28 €');
@@ -62,6 +62,27 @@ test('extrae el precio de compra y no el de otros vendedores', () => {
 
   // Sin ningún precio disponible.
   assert.equal(extractAmazonPrice('<div id="corePrice_feature_div"></div>'), null);
+});
+
+test('el estado del refresco se superpone sin tocar el catálogo guardado', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  const hour = 60 * 60 * 1000;
+  const stored = { id: 'x', asin: 'B00TEST123', price: '10,00 €', priceCheckedAt: '2026-11-01T00:00:00Z' };
+  const live = withPriceState(stored, {
+    checkedAt: '2026-12-07T11:00:00Z',
+    status: 'unverified',
+    error: 'sin stock',
+    failedAt: '2026-12-07T11:00:00Z',
+    retryAfter: '2026-12-07T17:00:00Z'
+  });
+
+  assert.equal(live.priceCheckedAt, '2026-12-07T11:00:00Z');
+  assert.equal(live.priceStatus, 'unverified');
+  assert.equal(live.priceSyncError, 'sin stock');
+  assert.equal(stored.priceCheckedAt, '2026-11-01T00:00:00Z', 'la ficha guardada no se modifica');
+  assert.equal(stored.priceStatus, undefined, 'la ficha guardada no recibe estado de ejecución');
+  assert.equal(priceIsStale(live, hour, now), false, 'respeta el reintento guardado en el estado');
+  assert.equal(priceIsStale(live, hour, now + 7 * hour), true, 'pasada la espera vuelve a la cola');
 });
 
 test('un fallo conserva la fecha real y pospone el reintento', () => {

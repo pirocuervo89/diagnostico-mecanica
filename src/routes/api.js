@@ -38,6 +38,7 @@ import {
 import { listTutorials } from '../lib/tutorial_db.js';
 import { scanVehicleDocument } from '../lib/document_scan.js';
 import { findEquivalents, sizeSummary, rimWidthRange, checkWheelFit } from '../lib/tyres.js';
+import { applyPriceState, priceStateSignature } from '../lib/price_sync.js';
 import { autodocUrlFor, autodocSearch, aliexpressUrlFor, temuUrlFor } from '../lib/tiendas.js';
 import { transcribeAudio, transcribeWithGemini } from '../lib/voice_transcribe.js';
 import { getSearchConsoleData } from '../lib/gsc_api.js';
@@ -106,17 +107,22 @@ const DATA_CACHE = new Map();
 
 function readJSON(name) {
   const filePath = path.join(DATA_DIR, name);
+  // El refresco de precios guarda sus fechas en un estado aparte: la caché del
+  // catálogo también se invalida cuando cambia ese estado.
+  const isCatalog = name === 'products.json';
+  const stateSig = isCatalog ? priceStateSignature() : '';
   try {
     if (!fs.existsSync(filePath)) {
-      return name === 'products.json' ? { productos: [] } : [];
+      return isCatalog ? { productos: [] } : [];
     }
     const stat = fs.statSync(filePath);
     const cached = DATA_CACHE.get(name);
-    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size && (cached.stateSig || '') === stateSig) {
       return cached.data;
     }
     const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    DATA_CACHE.set(name, { mtimeMs: stat.mtimeMs, size: stat.size, data });
+    if (isCatalog) applyPriceState(data);
+    DATA_CACHE.set(name, { mtimeMs: stat.mtimeMs, size: stat.size, stateSig, data });
     return data;
   } catch (e) {
     console.error(`[DATA] Error al leer ${name}: ${e.message}`);
@@ -313,6 +319,15 @@ function driveRiskForUrgency(urgency) {
 // Sirve también para saber qué versión está publicada: Render expone el
 // commit desplegado en RENDER_GIT_COMMIT y aquí se puede comprobar.
 const ARRANQUE = new Date().toISOString();
+// Versión de la caché del service worker que se sirve: permite comprobar de
+// un vistazo qué PWA está activa en producción.
+const SW_CACHE = (() => {
+  try {
+    return fs.readFileSync(path.join(DATA_DIR, '..', 'public', 'sw.js'), 'utf8').match(/CACHE\s*=\s*'([^']+)'/)?.[1] || '';
+  } catch {
+    return '';
+  }
+})();
 
 router.get('/health', (_req, res) => {
   const mem = process.memoryUsage();
@@ -320,6 +335,7 @@ router.get('/health', (_req, res) => {
     ok: true,
     service: 'diagnostico-mecanica',
     version: pkg.version,
+    cache: SW_CACHE || null,
     time: new Date().toISOString(),
     startedAt: ARRANQUE,
     uptime: process.uptime(),

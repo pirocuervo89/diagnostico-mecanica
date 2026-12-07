@@ -11,20 +11,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { autodocUrlFor } from './tiendas.js';
+import { applyPriceState, priceStateSignature } from './price_sync.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DATA = path.join(ROOT, 'data');
 
 const cache = new Map();
 function readJSON(name) {
-  if (!cache.has(name)) {
-    try {
-      cache.set(name, JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8')));
-    } catch {
-      cache.set(name, null);
-    }
+  const isCatalog = name === 'products.json';
+  // Las fechas del refresco viven en un estado aparte: cuentan para la caché.
+  const sig = isCatalog ? priceStateSignature() : '';
+  const cached = cache.get(name);
+  if (cached && cached.sig === sig) return cached.data;
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8'));
+    if (isCatalog) applyPriceState(data);
+  } catch {
+    data = null;
   }
-  return cache.get(name);
+  cache.set(name, { sig, data });
+  return data;
 }
 
 const legal = () => readJSON('legal.json') || {};
