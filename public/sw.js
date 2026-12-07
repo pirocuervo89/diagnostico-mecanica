@@ -1,4 +1,4 @@
-const CACHE = 'dm-app-v232';
+const CACHE = 'dm-app-v233';
 const CORE = [
   '/',
   '/index.html',
@@ -14,9 +14,11 @@ const CORE = [
   '/css/ruta.css',
   '/css/admin.css',
   '/css/centinela.css',
+  '/css/interfaz-3d.css',
   '/css/legal.css',
   '/fonts/fonts.css',
   '/js/app.js',
+  '/js/interfaz-3d.js',
   '/js/centinela.js',
   '/js/voz.js',
   '/js/dictado.js',
