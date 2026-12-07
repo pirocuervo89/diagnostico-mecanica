@@ -107,6 +107,32 @@ body {
 .view { display: none; }
 .view.active { display: block; }
 
+/* Móvil: apaga los bucles decorativos (respiración de iconos, barridos, giros
+   del hero, glows a la deriva). En un Redmi suponían 95 animaciones a la vez
+   y dejaban la app a 9 FPS. Se conservan transiciones y estados funcionales. */
+@media (max-width: 900px) {
+  :is(.nx-home, .nx-hero, .nx-car, .nx-car-ring, .nx-scan, .nx-glow,
+    .ambient-glow, .nx-tile, .nx-tile-ico, .nx-tile-btn,
+    .home-scanner-media, .home-scanner-rank, .kpi, .notice,
+    .nx-quickguide, .nx-shop-cta, .nx-btn-ask, .tag,
+    .nx-kicker, .eyebrow, .nx-grad, .scroll-progress,
+    h1, h2, .btn),
+  :is(.nx-home, .nx-hero, .nx-car, .nx-car-ring, .nx-scan, .nx-glow,
+    .ambient-glow, .nx-tile, .nx-tile-ico, .nx-tile-btn,
+    .home-scanner-media, .home-scanner-rank, .kpi, .notice,
+    .nx-quickguide, .nx-shop-cta, .nx-btn-ask, .tag,
+    .nx-kicker, .eyebrow, .nx-grad, .scroll-progress,
+    h1, h2, .btn)::before,
+  :is(.nx-home, .nx-hero, .nx-car, .nx-car-ring, .nx-scan, .nx-glow,
+    .ambient-glow, .nx-tile, .nx-tile-ico, .nx-tile-btn,
+    .home-scanner-media, .home-scanner-rank, .kpi, .notice,
+    .nx-quickguide, .nx-shop-cta, .nx-btn-ask, .tag,
+    .nx-kicker, .eyebrow, .nx-grad, .scroll-progress,
+    h1, h2, .btn)::after {
+    animation: none !important;
+  }
+}
+
 /* ========== ICONOS (SVG sprite) ========== */
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .ic {
