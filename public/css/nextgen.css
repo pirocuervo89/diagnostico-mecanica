@@ -31,7 +31,7 @@ body::before {
   mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 30%, transparent 85%);
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 30%, transparent 85%);
   opacity: .6;
-  animation: ngGridDrift 24s linear infinite;
+  animation: ngGridDrift 24s linear normal;
 }
 @keyframes ngGridDrift {
   0% { background-position: 0 0, 0 0; }
@@ -102,7 +102,7 @@ body::before {
   transition: opacity .35s ease;
   pointer-events: none;
   z-index: 2;
-  animation: ngBorderSpin 4s linear infinite;
+  animation: ngBorderSpin 4s linear normal;
 }
 .shop-card:hover::before, .nx-tile:hover::before, .shop-special-card:hover::before, .tp-card:hover::before { opacity: 1; }
 @keyframes ngBorderSpin {
@@ -143,7 +143,7 @@ body::before {
   box-shadow: 0 0 18px rgba(243, 156, 18, .35) !important;
 }
 .shop-card-badge {
-  animation: ngPulse 2.4s ease-in-out infinite !important;
+  animation: ngPulse 2.4s ease-in-out normal !important;
 }
 @keyframes ngPulse {
   0%, 100% { box-shadow: 0 0 12px rgba(243, 156, 18, .35); transform: scale(1); }

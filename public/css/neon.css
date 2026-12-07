@@ -107,7 +107,7 @@ h1, h2, .nx-grad, .eyebrow {
 }
 .shop-card-price { text-shadow: 0 0 16px rgba(255,213,138,.5) !important; font-size: 16px !important; }
 .shop-card-badge {
-  animation: nPulse 2s ease-in-out infinite !important;
+  animation: nPulse 2s ease-in-out normal !important;
 }
 @keyframes nPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,.6); }
@@ -132,7 +132,7 @@ h1, h2, .nx-grad, .eyebrow {
   top: 0; left: 0; right: 0 !important;
   height: 2px !important;
   background: linear-gradient(90deg, transparent, var(--n-cyan), var(--n-amber), var(--n-violet), transparent) !important;
-  animation: nSweep 5s linear infinite !important;
+  animation: nSweep 5s linear normal !important;
 }
 @keyframes nSweep {
   0% { transform: translateX(-100%); }
@@ -149,7 +149,7 @@ h1, h2, .nx-grad, .eyebrow {
 }
 .n-particles span {
   position: absolute; border-radius: 50%; opacity: .35; mix-blend-mode: screen;
-  animation: nFloat linear infinite;
+  animation: nFloat linear normal;
 }
 @keyframes nFloat {
   0% { transform: translateY(0) translateX(0); opacity: 0; }

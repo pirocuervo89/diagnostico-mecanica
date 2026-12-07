@@ -38,7 +38,7 @@ body {
   width: 0%;
   background: linear-gradient(90deg, var(--uv-violet), var(--uv-cyan), var(--uv-lime), var(--uv-rose));
   background-size: 200% 100%;
-  animation: uvProgressFlow 3s linear infinite;
+  animation: uvProgressFlow 3s linear normal;
   box-shadow: 0 0 12px rgba(34, 211, 238, .7);
   transition: width .08s linear;
 }
@@ -81,7 +81,7 @@ h1, h2, .page-head h2, .shop-hero h2, .nx-hero h1 {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: uvTextFlow 7s linear infinite;
+  animation: uvTextFlow 7s linear normal;
 }
 @keyframes uvTextFlow { to { background-position: 200% center; } }
 .eyebrow, .nx-kicker {
@@ -132,7 +132,7 @@ h1, h2, .page-head h2, .shop-hero h2, .nx-hero h1 {
 .btn.primary, .nx-btn-ask, .shop-card-buy, .btn.cyan {
   background-image: linear-gradient(135deg, #8b5cf6, #6366f1, #22d3ee) !important;
   background-size: 200% 200% !important;
-  animation: uvBtnFlow 9s ease-in-out infinite;
+  animation: uvBtnFlow 9s ease-in-out normal;
   box-shadow: 0 14px 38px rgba(139, 92, 246, .42), inset 0 1px 0 rgba(255, 255, 255, .24) !important;
   border: 1px solid rgba(255, 255, 255, .1);
   transition: transform .22s ease, box-shadow .22s ease, filter .22s ease !important;
@@ -214,7 +214,7 @@ input:focus, select:focus, textarea:focus {
 /* ---------- Badges ---------- */
 .shop-card-badge, .product-badge, .tag {
   box-shadow: 0 8px 20px rgba(239, 68, 68, .45) !important;
-  animation: uvBadge 2.6s ease-in-out infinite;
+  animation: uvBadge 2.6s ease-in-out normal;
 }
 @keyframes uvBadge {
   0%, 100% { transform: scale(1); }
@@ -232,7 +232,7 @@ input:focus, select:focus, textarea:focus {
   inset: 0;
   background: linear-gradient(120deg, transparent 40%, rgba(255, 255, 255, .08), transparent 60%);
   transform: translateX(-100%);
-  animation: uvShine 4.8s ease-in-out infinite;
+  animation: uvShine 4.8s ease-in-out normal;
   pointer-events: none;
 }
 @keyframes uvShine {
@@ -382,7 +382,7 @@ h1, h2, .page-head h2, .shop-hero h2, .nx-hero h1 {
 
 /* Botones con pulso */
 .btn.primary, .nx-btn-ask, .shop-card-buy, .btn.cyan {
-  animation: nvPulse 4s ease-in-out infinite;
+  animation: nvPulse 4s ease-in-out normal;
 }
 @keyframes nvPulse {
   0%, 100% { box-shadow: 0 14px 38px rgba(139, 92, 246, .42); }

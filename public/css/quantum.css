@@ -52,7 +52,7 @@ body::after {
   background: var(--q-cyan);
   box-shadow: 0 0 12px var(--q-cyan);
   opacity: .35;
-  animation: qFloat 18s linear infinite;
+  animation: qFloat 18s linear normal;
 }
 @keyframes qFloat {
   0% { transform: translateY(100vh) translateX(0); opacity: 0; }
@@ -151,7 +151,7 @@ h1, h2, .nx-grad {
   filter: saturate(1.2) contrast(1.05);
 }
 .shop-card-badge {
-  animation: qPulse 2s ease-in-out infinite;
+  animation: qPulse 2s ease-in-out normal;
 }
 @keyframes qPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, .5); }
@@ -179,7 +179,7 @@ h1, h2, .nx-grad {
   top: 0; left: 0; right: 0;
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--q-cyan), var(--q-amber), var(--q-violet), transparent);
-  animation: qSweep 6s linear infinite;
+  animation: qSweep 6s linear normal;
 }
 @keyframes qSweep {
   0% { transform: translateX(-100%); }
@@ -258,7 +258,7 @@ h1, h2, .nx-grad {
 }
 .nx-car-ring {
   box-shadow: 0 0 60px 6px rgba(34, 211, 238, .35);
-  animation: qRing 4s ease-in-out infinite;
+  animation: qRing 4s ease-in-out normal;
 }
 @keyframes qRing {
   0%, 100% { transform: scale(1); opacity: .6; }

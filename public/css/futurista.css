@@ -35,7 +35,7 @@
 }
 .nx-glow {
   position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5;
-  animation: nxDrift 16s ease-in-out infinite alternate;
+  animation: nxDrift 16s ease-in-out normal alternate;
 }
 .nx-glow.g1 { width: 340px; height: 340px; left: -80px; top: -110px; background: rgba(167, 139, 250, .55); }
 .nx-glow.g2 { width: 400px; height: 400px; right: -120px; bottom: -160px; background: rgba(34, 211, 238, .38); animation-delay: -6s; }
@@ -46,7 +46,7 @@
 .nx-scan {
   position: absolute; left: 0; right: 0; height: 26%;
   background: linear-gradient(180deg, transparent, rgba(34, 211, 238, .09) 55%, transparent);
-  animation: nxScan 9s linear infinite;
+  animation: nxScan 9s linear normal;
 }
 @keyframes nxScan {
   0% { transform: translateY(-40%); opacity: 0; }
@@ -81,7 +81,7 @@
 .nx-live i {
   width: 7px; height: 7px; border-radius: 50%; background: #38efa4;
   box-shadow: 0 0 0 0 rgba(56, 239, 164, .7);
-  animation: nxPulse 2.1s infinite;
+  animation: nxPulse 2.1s normal;
 }
 @keyframes nxPulse {
   0% { box-shadow: 0 0 0 0 rgba(56, 239, 164, .65); }
@@ -387,20 +387,20 @@
   background: linear-gradient(96deg, #c4b5fd 4%, #22d3ee 34%, #7ff3c0 56%, #22d3ee 74%, #c4b5fd 96%);
   background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: nxShimmer 9s ease-in-out infinite;
+  animation: nxShimmer 9s ease-in-out normal;
 }
 
 /* --- coche: flota y se le pasa un escáner --- */
-.nx-car { animation: nxRise .72s cubic-bezier(.21, .72, .3, 1) .18s backwards, nxFloat 7.5s ease-in-out 1.2s infinite; }
+.nx-car { animation: nxRise .72s cubic-bezier(.21, .72, .3, 1) .18s backwards, nxFloat 7.5s ease-in-out 1.2s normal; }
 .nx-car::before {
   content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22%; z-index: 2;
   background: linear-gradient(180deg, transparent, rgba(34, 211, 238, .22) 60%, transparent);
-  animation: nxCarScan 6s linear 1.4s infinite;
+  animation: nxCarScan 6s linear 1.4s normal;
   pointer-events: none;
 }
 
 /* --- iconos que respiran --- */
-.nx-tile-ico { animation: nxIcoBreath 4.2s ease-in-out infinite; }
+.nx-tile-ico { animation: nxIcoBreath 4.2s ease-in-out normal; }
 .nx-tile:nth-child(2n) .nx-tile-ico { animation-delay: .6s; }
 .nx-tile:nth-child(3n) .nx-tile-ico { animation-delay: 1.2s; }
 .nx-tile:nth-child(5n) .nx-tile-ico { animation-delay: 1.8s; }
@@ -427,7 +427,7 @@
 .nx-tile:hover .nx-tile-btn::after { animation: nxSweep 1s cubic-bezier(.4, 0, .2, 1) .05s; }
 
 /* --- buscador: anillo al enfocar --- */
-.nx-search:focus-within { animation: nxRing 2.2s ease-out infinite; }
+.nx-search:focus-within { animation: nxRing 2.2s ease-out normal; }
 
 /* --- el punto de "IA en línea" late también de tamaño --- */
 .nx-live { animation: nxRise .6s ease backwards; }
@@ -472,7 +472,7 @@
   height: 30%;
   z-index: 0;
   background: linear-gradient(180deg, transparent, rgba(34, 211, 238, .14) 55%, transparent);
-  animation: nxScan 3.4s linear .1s infinite;
+  animation: nxScan 3.4s linear .1s normal;
   pointer-events: none;
 }
 /* La secuencia arranca cuando el navegador ya puede pintar: una clase que
@@ -505,14 +505,14 @@
   border-radius: 50%;
   background: radial-gradient(circle, rgba(34, 211, 238, .38), rgba(167, 139, 250, .16) 55%, transparent 72%);
   filter: blur(10px);
-  animation: nxBootCore 1.9s ease-in-out infinite;
+  animation: nxBootCore 1.9s ease-in-out normal;
 }
 .nx-boot-ring {
   position: absolute;
   inset: 0;
   border: 1px solid rgba(34, 211, 238, .55);
   clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
-  animation: nxBootRing 1.9s cubic-bezier(.2, .6, .3, 1) infinite;
+  animation: nxBootRing 1.9s cubic-bezier(.2, .6, .3, 1) normal;
 }
 .nx-boot-ring.r2 { border-color: rgba(167, 139, 250, .5); animation-delay: .95s; }
 .nx-boot-hex {
@@ -523,7 +523,7 @@
   place-items: center;
   clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
   background: linear-gradient(150deg, #c4b5fd, #22d3ee 62%, #38efa4);
-  animation: nxBootCore 1.9s ease-in-out infinite;
+  animation: nxBootCore 1.9s ease-in-out normal;
 }
 .nx-boot-hex i {
   width: 44px;

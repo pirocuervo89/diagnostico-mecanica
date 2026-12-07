@@ -43,7 +43,7 @@
   background: #64748b;
 }
 .cent-pill[data-estado="vigilando"] { border-color: rgba(52, 211, 153, .45); color: #a7f3d0; }
-.cent-pill[data-estado="vigilando"] i { background: var(--cent-green); box-shadow: 0 0 10px var(--cent-green); animation: centPulso 1.6s infinite; }
+.cent-pill[data-estado="vigilando"] i { background: var(--cent-green); box-shadow: 0 0 10px var(--cent-green); animation: centPulso 1.6s normal; }
 .cent-pill[data-estado="evento"] { border-color: rgba(255, 77, 109, .6); color: #ffe4e9; background: rgba(80, 7, 20, .65); }
 .cent-pill[data-estado="evento"] i { background: var(--cent-red); box-shadow: 0 0 12px var(--cent-red); }
 .cent-pill[data-estado="conectando"] i,
@@ -146,7 +146,7 @@
 .cent-shell[data-estado="vigilando"] .cent-cover .cent-eye {
   color: var(--cent-green);
   border-color: rgba(52, 211, 153, .55);
-  animation: centPulso 2s infinite;
+  animation: centPulso 2s normal;
 }
 
 .cent-live,
@@ -183,7 +183,7 @@
   background: rgba(47, 5, 14, .8);
   color: #ffe4e9;
 }
-.cent-rec i { background: var(--cent-red); box-shadow: 0 0 9px var(--cent-red); animation: centPulso 1s infinite; }
+.cent-rec i { background: var(--cent-red); box-shadow: 0 0 9px var(--cent-red); animation: centPulso 1s normal; }
 .cent-rec span { letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
 .cent-alert {

@@ -299,7 +299,7 @@ body::after {
   transform: rotateY(-7deg) rotateX(3deg) translateZ(0);
   transform-origin: 52% 74%;
   filter: saturate(1.12) contrast(1.06) brightness(1.04);
-  animation: carEnter 1.2s cubic-bezier(.18, .72, .2, 1) both, carHologram 12s ease-in-out 1.2s infinite;
+  animation: carEnter 1.2s cubic-bezier(.18, .72, .2, 1) both, carHologram 12s ease-in-out 1.2s normal;
 }
 .holo-stage {
   position: absolute;
@@ -334,7 +334,7 @@ body::after {
   border-radius: 50%;
   transform: rotateX(68deg) rotateZ(-4deg);
   box-shadow: 0 0 24px rgba(34, 211, 238, .08), inset 0 0 24px rgba(139, 92, 246, .06);
-  animation: orbitPulse 5.6s ease-in-out infinite;
+  animation: orbitPulse 5.6s ease-in-out normal;
 }
 .holo-orbit.orbit-b {
   left: 20%;
@@ -353,7 +353,7 @@ body::after {
   height: 2px;
   background: linear-gradient(90deg, transparent, rgba(34, 211, 238, .8), rgba(167, 139, 250, .7), transparent);
   box-shadow: 0 0 22px rgba(34, 211, 238, .6);
-  animation: holoScan 4.8s linear infinite;
+  animation: holoScan 4.8s linear normal;
   opacity: .7;
 }
 .holo-caption {
@@ -375,7 +375,7 @@ body::after {
   border-radius: 50%;
   background: var(--cyan);
   box-shadow: 0 0 10px var(--cyan);
-  animation: blink 1.8s infinite;
+  animation: blink 1.8s normal;
 }
 
 .component-hotspots { position: absolute; inset: 0; z-index: 8; }
@@ -1068,7 +1068,7 @@ html { overflow-x: hidden; }
   width: 100%;
   height: auto;
   filter: brightness(.9) contrast(1.1) saturate(1.12);
-  animation: carEnter 1.2s cubic-bezier(.18, .72, .2, 1) both, golfGlow 9s ease-in-out 1.2s infinite;
+  animation: carEnter 1.2s cubic-bezier(.18, .72, .2, 1) both, golfGlow 9s ease-in-out 1.2s normal;
 }
 .golf-spec {
   position: absolute;
@@ -1370,7 +1370,7 @@ body.modal-open { overflow: hidden; }
     radial-gradient(ellipse at 54% 48%, transparent 68%, rgba(8, 6, 24, .2) 100%);
   background-size: 260% 100%, 100% 100%, 100% 100%, 100% 100%;
   background-position: -70% 0, 0 0, 0 0, 0 0;
-  animation: heroSheen 11s ease-in-out infinite;
+  animation: heroSheen 11s ease-in-out normal;
 }
 @keyframes heroSheen {
   0%, 62% { background-position: -70% 0, 0 0, 0 0, 0 0; }
@@ -1414,7 +1414,7 @@ body.modal-open { overflow: hidden; }
   border-radius: 50%;
   border: 1px solid rgba(34, 211, 238, .22);
   border-top-color: var(--cyan);
-  animation: golf3dSpin .9s linear infinite;
+  animation: golf3dSpin .9s linear normal;
 }
 @keyframes golf3dSpin { to { transform: rotate(360deg); } }
 .golf3d-fallback {
@@ -2335,7 +2335,7 @@ body.modal-open { overflow: hidden; }
   border: 2px solid rgba(34, 211, 238, .25);
   border-top-color: var(--cyan-2);
   border-radius: 50%;
-  animation: garage-spin .8s linear infinite;
+  animation: garage-spin .8s linear normal;
   flex: none;
 }
 @keyframes garage-spin { to { transform: rotate(360deg); } }

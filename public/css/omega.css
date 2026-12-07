@@ -34,7 +34,7 @@ body::before {
     radial-gradient(1px 1px at 40% 80%, rgba(255,255,255,.35), transparent),
     radial-gradient(1.5px 1.5px at 85% 20%, rgba(0,229,255,.6), transparent);
   background-size: 220px 220px, 310px 310px, 180px 180px, 260px 260px;
-  animation: omegaDrift 48s linear infinite;
+  animation: omegaDrift 48s linear normal;
   opacity: .55;
 }
 
@@ -199,7 +199,7 @@ h2, h3 { text-shadow: 0 0 18px rgba(124,77,255,.18); }
   position: absolute;
   inset: -40%;
   background: conic-gradient(from 0deg, transparent, rgba(0,229,255,.12), transparent 30%, rgba(124,77,255,.12), transparent 60%);
-  animation: omegaSpin 18s linear infinite;
+  animation: omegaSpin 18s linear normal;
   filter: blur(40px);
   z-index: 0;
   pointer-events: none;

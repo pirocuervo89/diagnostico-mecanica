@@ -43,7 +43,7 @@
 .ruta-punto span { position: absolute; inset: 0; border-radius: 50%; }
 .ruta-punto-halo {
   background: radial-gradient(circle, rgba(56, 225, 255, .35), transparent 68%);
-  animation: rutaHalo 2.6s ease-out infinite;
+  animation: rutaHalo 2.6s ease-out normal;
 }
 .ruta-punto-coche {
   inset: 9px !important;
@@ -203,7 +203,7 @@
   width: 16px; height: 16px; border-radius: 50%;
   border: 2px solid rgba(56, 225, 255, .3);
   border-top-color: #38e1ff;
-  animation: rutaGira .8s linear infinite;
+  animation: rutaGira .8s linear normal;
 }  .ruta-error { margin: 0; color: #ffb4a8; font-size: 13px; }
   .ruta-origen-linea {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -327,7 +327,7 @@
   border-radius: 14px;
   padding: 10px 16px;
   backdrop-filter: blur(12px);
-  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out infinite;
+  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out normal;
   opacity: 0;
   box-shadow: 0 0 20px rgba(56, 225, 255, .3);
 }
@@ -353,7 +353,7 @@
   height: 12px;
   background: #38e1ff;
   border-radius: 50%;
-  animation: vozPulse 1.2s ease infinite;
+  animation: vozPulse 1.2s ease normal;
   box-shadow: 0 0 15px #38e1ff, 0 0 30px rgba(56, 225, 255, .6);
 }
 
@@ -370,7 +370,7 @@
   border-radius: 50%;
   position: relative;
   background: #06b6e1;
-  animation: gpsPulseQuality 2s ease-in-out infinite;
+  animation: gpsPulseQuality 2s ease-in-out normal;
   box-shadow: 0 0 20px #06b6e1;
 }
 .ruta-gps-pulso.fix-excelente { background: #06d6a0; box-shadow: 0 0 25px #06d6a0, 0 0 50px rgba(6, 214, 160, .4); }
@@ -575,7 +575,7 @@ body.ruta-pantalla-completa { overflow: hidden; }
   border-radius: 14px;
   padding: 10px 16px;
   backdrop-filter: blur(12px);
-  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out infinite;
+  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out normal;
   opacity: 0;
   box-shadow: 0 0 20px rgba(56, 225, 255, .3);
 }
@@ -601,7 +601,7 @@ body.ruta-pantalla-completa { overflow: hidden; }
   height: 12px;
   background: #38e1ff;
   border-radius: 50%;
-  animation: vozPulse 1.2s ease infinite;
+  animation: vozPulse 1.2s ease normal;
   box-shadow: 0 0 20px #38e1ff, 0 0 40px rgba(56, 225, 255, .6);
 }
 
@@ -2605,7 +2605,7 @@ body.viendo-ruta .pwa-install { display: none !important; }
   100% { transform: translateX(-50%) translateY(0); }
 }
 .ruta-shell.ruta-navegando .ruta-coche {
-  animation: cocheAvanzando 1.2s ease-in-out infinite !important;
+  animation: cocheAvanzando 1.2s ease-in-out normal !important;
 }
 
 /* En modo navegación, ocultar buscador y mostrar solo lo esencial */
@@ -3200,7 +3200,7 @@ body.viendo-ruta .pwa-install { display: none !important; }
   inset: -6px;
   border-radius: 50%;
   border: 2px solid rgba(34, 211, 238, .6);
-  animation: cochePulso 2s ease-out infinite;
+  animation: cochePulso 2s ease-out normal;
   pointer-events: none;
 }
 @keyframes cochePulso {
@@ -3422,7 +3422,7 @@ body.viendo-ruta .pwa-install { display: none !important; }
   color: #fff !important;
   box-shadow: 0 10px 30px -8px rgba(255, 77, 109, .9), 0 0 24px -6px rgba(255, 77, 109, .8) !important;
   z-index: 1200 !important;
-  animation: latidoParar 2s ease-in-out infinite;
+  animation: latidoParar 2s ease-in-out normal;
 }
 .ruta-fab-parar:hover { transform: translateX(-50%) scale(1.08) !important; }
 @keyframes latidoParar {
@@ -3442,7 +3442,7 @@ body.viendo-ruta .pwa-install { display: none !important; }
   border-radius: 14px;
   padding: 10px 16px;
   backdrop-filter: blur(12px);
-  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out infinite;
+  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out normal;
   opacity: 0;
   box-shadow: 0 0 20px rgba(56, 225, 255, .3);
 }
@@ -3468,7 +3468,7 @@ body.viendo-ruta .pwa-install { display: none !important; }
   height: 12px;
   background: #38e1ff;
   border-radius: 50%;
-  animation: vozPulse 1.2s ease infinite;
+  animation: vozPulse 1.2s ease normal;
   box-shadow: 0 0 20px #38e1ff, 0 0 40px rgba(56, 225, 255, .6);
 }
 
@@ -4204,7 +4204,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 
 /* Banner con animación de pulso cuando hay indicación */
 .ruta-banner.pulsando {
-  animation: bannerPulse 2s ease infinite;
+  animation: bannerPulse 2s ease normal;
 }
 @keyframes bannerPulse {
   0%, 100% { opacity: 1; }
@@ -4250,7 +4250,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   stroke: url(#ruta-gradient);
   stroke-width: 4;
   opacity: 0;
-  animation: rutaGlow 2s ease infinite;
+  animation: rutaGlow 2s ease normal;
 }
 @keyframes rutaGlow {
   0%, 100% { opacity: .6; }
@@ -4262,7 +4262,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   height: 4px;
   background: linear-gradient(90deg, #38e1ff, #2acee1, #06b6e5);
   background-size: 200% 100%;
-  animation: progresoMove 8s linear infinite;
+  animation: progresoMove 8s linear normal;
   border-radius: 9999px;
   box-shadow: 0 0 15px rgba(56, 225, 255, .5);
 }
@@ -4278,7 +4278,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   height: 8px;
   background: #38e1ff;
   border-radius: 50%;
-  animation: vozPulse 1s ease infinite;
+  animation: vozPulse 1s ease normal;
 }
 @keyframes vozPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
@@ -4338,7 +4338,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   border-radius: 14px;
   padding: 10px 16px;
   backdrop-filter: blur(12px);
-  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out infinite;
+  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out normal;
   opacity: 0;
   box-shadow: 0 0 20px rgba(56, 225, 255, .3);
 }
@@ -4364,7 +4364,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   height: 12px;
   background: #38e1ff;
   border-radius: 50%;
-  animation: vozPulse 1.2s ease infinite;
+  animation: vozPulse 1.2s ease normal;
   box-shadow: 0 0 20px #38e1ff, 0 0 40px rgba(56, 225, 255, .6);
 }
 
@@ -4395,7 +4395,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 
 /* Moving GPS signal icon */
 #rutaGps.animating {
-  animation: gpsSignalPulse 1.5s ease infinite;
+  animation: gpsSignalPulse 1.5s ease normal;
 }
 @keyframes gpsSignalPulse {
   0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
@@ -4420,7 +4420,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   font-weight: 600;
   font-size: 13px;
   box-shadow: 0 4px 20px rgba(255, 107, 53, .3);
-  animation: alertSlideIn .4s ease, alertPulse 2s ease infinite;
+  animation: alertSlideIn .4s ease, alertPulse 2s ease normal;
   min-width: 180px;
   z-index: 2000;
   backdrop-filter: blur(10px);
@@ -4436,7 +4436,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 
 /* Moving route preview dots */
 .ruta-ruta-preview .ruta-punto-preview {
-  animation: puntoMove 2s ease-in-out infinite;
+  animation: puntoMove 2s ease-in-out normal;
 }
 @keyframes puntoMove {
   0%, 100% { opacity: 1; transform: translateX(0) scale(1); }
@@ -4452,7 +4452,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   border-radius: 50%;
   margin: 0 2px;
   box-shadow: 0 0 10px rgba(56, 225, 255, .5);
-  animation: speedBars  .3s ease infinite;
+  animation: speedBars  .3s ease normal;
 }
 @keyframes speedBars {
   0%, 100% { opacity: 1; transform: scale(1); }
@@ -4481,7 +4481,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   inset: -6px;
   border-radius: 50%;
   background: #f97316;
-  animation: traficoPulse 1s ease infinite;
+  animation: traficoPulse 1s ease normal;
   z-index: -1;
 }
 @keyframes traficoPulse {
@@ -4503,7 +4503,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   border-radius: 14px;
   padding: 10px 16px;
   backdrop-filter: blur(12px);
-  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out infinite;
+  animation: vozEntrada .3s ease forwards, vozPulse 1.5s ease-in-out normal;
   opacity: 0;
   box-shadow: 0 0 20px rgba(56, 225, 255, .3);
 }
@@ -4529,7 +4529,7 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
   height: 12px;
   background: #38e1ff;
   border-radius: 50%;
-  animation: vozPulse 1.2s ease infinite;
+  animation: vozPulse 1.2s ease normal;
   box-shadow: 0 0 20px #38e1ff, 0 0 40px rgba(56, 225, 255, .6);
 }
 
@@ -4561,8 +4561,8 @@ body.viendo-ruta #oxHelpFab { display: none !important; }
 }
 
 /* GPS status glow on button */
-#rutaGps.precision-bueno::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: linear-gradient(135deg, #22c55e, #1a1a35); z-index: -1; animation: buenoPulse 2s ease infinite; }
-#rutaGps.precision-mal::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: linear-gradient(135deg, #ff6b35, #1a1a35); z-index: -1; animation: maloPulse 2s ease infinite; }
+#rutaGps.precision-bueno::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: linear-gradient(135deg, #22c55e, #1a1a35); z-index: -1; animation: buenoPulse 2s ease normal; }
+#rutaGps.precision-mal::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: linear-gradient(135deg, #ff6b35, #1a1a35); z-index: -1; animation: maloPulse 2s ease normal; }
 @keyframes buenoPulse { 0%, 100% { opacity: .3; } 50% { opacity: .6; } }
 @keyframes maloPulse { 0%, 100% { opacity: .5; } 50% { opacity: .8; } }
 

@@ -127,7 +127,7 @@ body {
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--h-a3);
   box-shadow: 0 0 0 3px rgba(67, 255, 176, .16), 0 0 12px rgba(67, 255, 176, .8);
-  animation: haloLatido 2.6s ease-in-out infinite;
+  animation: haloLatido 2.6s ease-in-out normal;
 }
 
 .agent-avatar {
@@ -145,7 +145,7 @@ body {
   position: absolute; inset: -3px;
   border-radius: 18px;
   border: 1px solid rgba(139, 123, 255, .35);
-  animation: haloAura 4.6s linear infinite;
+  animation: haloAura 4.6s linear normal;
   pointer-events: none;
 }
 
@@ -229,7 +229,7 @@ body {
 .typing-dots i {
   width: 6px; height: 6px; border-radius: 50%;
   background: linear-gradient(135deg, var(--h-a1), var(--h-a2));
-  animation: haloPunto 1.05s ease-in-out infinite;
+  animation: haloPunto 1.05s ease-in-out normal;
 }
 .typing-dots i:nth-child(2) { animation-delay: .16s; }
 .typing-dots i:nth-child(3) { animation-delay: .32s; }
@@ -494,7 +494,7 @@ body {
   left: -60px;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
   transform: skewX(-18deg);
-  animation: haloBrillo 5.5s ease-in-out infinite;
+  animation: haloBrillo 5.5s ease-in-out normal;
   pointer-events: none;
 }
 .nx-shop-cta span { display: flex; flex-direction: column; line-height: 1.15; }
