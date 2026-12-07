@@ -68,7 +68,7 @@ body {
 }
 .ambient-glow {
   position: absolute; border-radius: 999px; filter: blur(100px); opacity: .6; z-index: -1;
-  animation: float-glow 20s ease-in-out normal alternate;
+  animation: float-glow 20s ease-in-out infinite alternate;
 }
 .glow-p1 { width: 520px; height: 520px; top: -200px; right: 5%; background: var(--acneon-glow); }
 .glow-p2 { width: 460px; height: 460px; bottom: -160px; left: 8%; background: var(--cyan-glow); animation-delay: -10s; }
@@ -94,7 +94,7 @@ body {
   position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 100;
   background: linear-gradient(90deg, var(--acneon), var(--accent), var(--cyan));
   border-radius: 0; box-shadow: 0 0 20px var(--acneon-glow);
-  animation: progress-shimmer 3s ease-in-out normal;
+  animation: progress-shimmer 3s ease-in-out infinite;
 }
 @keyframes progress-shimmer {
   0%, 100% { opacity: 1; }
@@ -323,13 +323,13 @@ tr:hover { background: var(--panel-2); transition: .15s; }
   0%, 100% { box-shadow: 0 0 15px var(--acneon-glow), 0 0 30px var(--acneon-glow); }
   50% { box-shadow: 0 0 30px var(--accent-glow), 0 0 60px var(--accent-glow), 0 0 80px var(--accent-glow); }
 }
-.neon-pulse { animation: neon-pulse 2s ease-in-out normal; }
+.neon-pulse { animation: neon-pulse 2s ease-in-out infinite; }
 
 @keyframes float-y {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-10px); }
 }
-.float-y { animation: float-y 3s ease-in-out normal; }
+.float-y { animation: float-y 3s ease-in-out infinite; }
 
 @keyframes ripple {
   0% { width: 0; height: 0; opacity: 1; }

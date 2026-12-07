@@ -36,7 +36,7 @@ body::before {
     radial-gradient(1.4px 1.4px at 88% 18%, rgba(0,240,255,.65), transparent),
     radial-gradient(1px 1px at 38% 88%, rgba(139,92,255,.5), transparent);
   background-size: 240px 240px, 320px 320px, 200px 200px, 280px 280px;
-  animation: auroraDrift 55s linear normal;
+  animation: auroraDrift 55s linear infinite;
   opacity: .6;
 }
 
@@ -232,7 +232,7 @@ h1, h2, h3, .page-head h2, .shop-hero h2 {
 .skeleton, .loading {
   background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.12), rgba(255,255,255,.04));
   background-size: 200% 100%;
-  animation: auroraShimmer 1.6s linear normal;
+  animation: auroraShimmer 1.6s linear infinite;
   border-radius: 12px;
 }
 @keyframes auroraShimmer {
@@ -270,7 +270,7 @@ body .aurora-orb {
   opacity: .28;
   pointer-events: none;
   z-index: 0;
-  animation: auroraOrb 18s ease-in-out normal;
+  animation: auroraOrb 18s ease-in-out infinite;
 }
 .aurora-orb.o1 { background: var(--aurora-violet); top: 10%; left: 5%; }
 .aurora-orb.o2 { background: var(--aurora-cyan); top: 60%; right: 8%; animation-delay: -6s; }

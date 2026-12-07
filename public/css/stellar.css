@@ -40,7 +40,7 @@ body::before {
     radial-gradient(1px 1px at 88% 78%, rgba(255,91,214,0.5), transparent),
     radial-gradient(1px 1px at 45% 88%, rgba(255,255,255,0.4), transparent);
   background-size: 100% 100%;
-  animation: stTwinkle 8s ease-in-out normal alternate;
+  animation: stTwinkle 8s ease-in-out infinite alternate;
 }
 @keyframes stTwinkle { 0% { opacity: .35; } 100% { opacity: .75; } }
 
@@ -159,7 +159,7 @@ h1, h2, h3, .page-head h2, .shop-hero h2 {
   height: 4px !important;
   background: linear-gradient(90deg, var(--st-cyan), var(--st-magenta), var(--st-violet), var(--st-gold), var(--st-cyan)) !important;
   background-size: 240% 100% !important;
-  animation: stSweep 3s linear normal !important;
+  animation: stSweep 3s linear infinite !important;
 }
 @keyframes stSweep { 0% { background-position: 0% 0; } 100% { background-position: 240% 0; } }
 .shop-how b, .nx-quickguide h3 {
@@ -229,7 +229,7 @@ a, button, .btn, .shop-card, .tp-card, .product, .panel, .nx-tile {
   inset: 0;
   background: linear-gradient(90deg, transparent, rgba(77,243,255,0.08), transparent);
   background-size: 200% 100%;
-  animation: stShimmer 2.4s linear normal;
+  animation: stShimmer 2.4s linear infinite;
   pointer-events: none;
 }
 @keyframes stShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }

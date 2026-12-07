@@ -33,7 +33,7 @@ body::before {
   -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 78%);
   pointer-events: none;
   z-index: 0;
-  animation: hGridDrift 18s linear normal;
+  animation: hGridDrift 18s linear infinite;
 }
 @keyframes hGridDrift {
   0% { transform: translate(0,0); }
@@ -155,7 +155,7 @@ h1, h2, .nx-grad, .eyebrow, .nx-kicker {
   color: transparent !important;
 }
 .shop-card-badge {
-  animation: hPulse 1.9s ease-in-out normal !important;
+  animation: hPulse 1.9s ease-in-out infinite !important;
 }
 @keyframes hPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(255,171,64,.65); transform: scale(1); }
@@ -183,7 +183,7 @@ h1, h2, .nx-grad, .eyebrow, .nx-kicker {
   height: 3px !important;
   background: linear-gradient(90deg, var(--h-cyan), var(--h-violet), var(--h-amber), var(--h-rose), var(--h-cyan)) !important;
   background-size: 200% 100% !important;
-  animation: hSweep 4s linear normal !important;
+  animation: hSweep 4s linear infinite !important;
 }
 @keyframes hSweep {
   0% { background-position: 0% 0; }
@@ -217,7 +217,7 @@ h1, h2, .nx-grad, .eyebrow, .nx-kicker {
 }
 .h-particles span {
   position: absolute; border-radius: 50%; opacity: .4; mix-blend-mode: screen;
-  animation: hFloat linear normal;
+  animation: hFloat linear infinite;
 }
 @keyframes hFloat {
   0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }

@@ -28,7 +28,7 @@ body::after {
     radial-gradient(2px 2px at 40% 80%, rgba(56, 239, 164, .45), transparent 60%),
     radial-gradient(1.5px 1.5px at 85% 20%, rgba(243, 156, 18, .4), transparent 60%);
   background-size: 240px 240px, 320px 320px, 280px 280px, 360px 360px;
-  animation: mvStars 40s linear normal;
+  animation: mvStars 40s linear infinite;
   opacity: .55;
 }
 @keyframes mvStars {
@@ -110,7 +110,7 @@ body::after {
 .btn.primary, .nx-btn-ask, .shop-card-buy, .btn.cyan {
   background-image: linear-gradient(135deg, #8b5cf6, #6366f1, #22d3ee, #38efa4, #8b5cf6) !important;
   background-size: 300% 300% !important;
-  animation: mvBtnFlow 8s ease-in-out normal;
+  animation: mvBtnFlow 8s ease-in-out infinite;
   box-shadow: 0 14px 36px rgba(139, 92, 246, .4), inset 0 1px 0 rgba(255, 255, 255, .26) !important;
   border: 1px solid rgba(255, 255, 255, .08);
 }
@@ -224,7 +224,7 @@ input:focus, select:focus, textarea:focus {
 /* ---------- Badges y tira de confianza ---------- */
 .shop-card-badge {
   box-shadow: 0 8px 22px rgba(239, 68, 68, .5), 0 0 14px rgba(249, 115, 22, .4) !important;
-  animation: mvBadgePulse 2.4s ease-in-out normal;
+  animation: mvBadgePulse 2.4s ease-in-out infinite;
 }
 @keyframes mvBadgePulse {
   0%, 100% { transform: scale(1); }
@@ -345,7 +345,7 @@ body::before {
   pointer-events: none;
   z-index: 2;
 }
-.nx-tile:hover::before, .shop-card:hover::before { opacity: .9; animation: mvBorderFlow 2.6s linear normal; }
+.nx-tile:hover::before, .shop-card:hover::before { opacity: .9; animation: mvBorderFlow 2.6s linear infinite; }
 @keyframes mvBorderFlow {
   0% { filter: hue-rotate(0deg); }
   100% { filter: hue-rotate(360deg); }
@@ -358,7 +358,7 @@ body::before {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: mvTextFlow 6s linear normal;
+  animation: mvTextFlow 6s linear infinite;
 }
 @keyframes mvTextFlow {
   to { background-position: 200% center; }
@@ -416,7 +416,7 @@ body::before {
 
 /* ---------- Badges con pulso ---------- */
 .shop-card-badge, .product-badge, .tag {
-  animation: mvBadgePulse 2.6s ease-in-out normal;
+  animation: mvBadgePulse 2.6s ease-in-out infinite;
 }
 @keyframes mvBadgePulse {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(0,0,0,0); }
@@ -434,7 +434,7 @@ body::before {
   inset: 0;
   background: linear-gradient(120deg, transparent 40%, rgba(255, 255, 255, .08), transparent 60%);
   transform: translateX(-100%);
-  animation: mvShine 4.5s ease-in-out normal;
+  animation: mvShine 4.5s ease-in-out infinite;
   pointer-events: none;
 }
 @keyframes mvShine {

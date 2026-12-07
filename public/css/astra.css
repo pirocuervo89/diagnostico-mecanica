@@ -33,7 +33,7 @@ body::before {
   -webkit-mask-image: radial-gradient(ellipse at center, black 25%, transparent 78%);
   pointer-events: none;
   z-index: 0;
-  animation: aGridDrift 14s linear normal;
+  animation: aGridDrift 14s linear infinite;
 }
 @keyframes aGridDrift {
   0% { transform: translate(0,0); }
@@ -151,7 +151,7 @@ h1, h2, .nx-grad, .eyebrow, .nx-kicker {
   color: transparent !important;
 }
 .shop-card-badge {
-  animation: aPulse 1.7s ease-in-out normal !important;
+  animation: aPulse 1.7s ease-in-out infinite !important;
 }
 @keyframes aPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(255,209,102,.7); transform: scale(1); }
@@ -179,7 +179,7 @@ h1, h2, .nx-grad, .eyebrow, .nx-kicker {
   height: 4px !important;
   background: linear-gradient(90deg, var(--a-cyan), var(--a-magenta), var(--a-lime), var(--a-gold), var(--a-cyan)) !important;
   background-size: 220% 100% !important;
-  animation: aSweep 3.2s linear normal !important;
+  animation: aSweep 3.2s linear infinite !important;
 }
 @keyframes aSweep {
   0% { background-position: 0% 0; }
@@ -221,7 +221,7 @@ h1, h2, .nx-grad, .eyebrow, .nx-kicker {
 }
 .a-particles span {
   position: absolute; border-radius: 50%; opacity: .45; mix-blend-mode: screen;
-  animation: aFloat linear normal;
+  animation: aFloat linear infinite;
 }
 @keyframes aFloat {
   0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }

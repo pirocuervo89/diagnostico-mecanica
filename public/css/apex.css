@@ -38,7 +38,7 @@ body::before {
     radial-gradient(circle at 82% 28%, rgba(34, 211, 238, .18), transparent 40%),
     radial-gradient(circle at 50% 78%, rgba(244, 114, 182, .15), transparent 42%);
   filter: blur(46px);
-  animation: axBgDrift 30s ease-in-out normal alternate;
+  animation: axBgDrift 30s ease-in-out infinite alternate;
 }
 @keyframes axBgDrift {
   from { transform: translate3d(-3%, -2%, 0) scale(1.03); }
@@ -141,7 +141,7 @@ body::before {
   background: linear-gradient(135deg, var(--ax-amber), var(--ax-magenta)) !important;
   color: #0a0a12 !important;
   box-shadow: 0 0 20px rgba(251, 191, 36, .6);
-  animation: axPulse 2.2s ease-in-out normal;
+  animation: axPulse 2.2s ease-in-out infinite;
 }
 
 /* ---------- Borde animado en tarjetas ---------- */
@@ -282,7 +282,7 @@ input:focus, select:focus, textarea:focus {
   inset: 0;
   background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .14) 50%, transparent 62%);
   background-size: 220% 100%;
-  animation: axShimmer 4.2s linear normal;
+  animation: axShimmer 4.2s linear infinite;
   pointer-events: none;
   mix-blend-mode: overlay;
 }
@@ -361,7 +361,7 @@ body::before {
     radial-gradient(circle at 50% 84%, rgba(255, 62, 165, .22), transparent 40%),
     radial-gradient(circle at 30% 60%, rgba(52, 211, 153, .12), transparent 44%);
   filter: blur(38px);
-  animation: oxBgDrift 22s ease-in-out normal alternate;
+  animation: oxBgDrift 22s ease-in-out infinite alternate;
 }
 @keyframes oxBgDrift {
   from { transform: translate3d(-4%, -3%, 0) scale(1.06) rotate(-1deg); }
@@ -628,12 +628,12 @@ body::after {
 .shop-card-media::after, .tp-media::after, .home-scanner-media::after {
   background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, .18) 50%, transparent 64%);
   background-size: 240% 100%;
-  animation: oxShimmer 3.6s linear normal;
+  animation: oxShimmer 3.6s linear infinite;
 }
 .shop-card-badge, .home-scanner-rank {
   background: linear-gradient(135deg, #fbbf24, #ff3ea5) !important;
   box-shadow: 0 0 22px rgba(255, 62, 165, .65);
-  animation: oxPulse 2s ease-in-out normal;
+  animation: oxPulse 2s ease-in-out infinite;
 }
 
 /* ---------- Borde animado ---------- */

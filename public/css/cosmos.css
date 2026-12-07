@@ -28,7 +28,7 @@ body::before {
   z-index: 0;
   background:
     conic-gradient(from 180deg at 50% 50%, rgba(34, 211, 238, .05), transparent 30%, rgba(245, 158, 11, .05), transparent 60%, rgba(167, 139, 250, .05), transparent 90%);
-  animation: cSpin 40s linear normal;
+  animation: cSpin 40s linear infinite;
   mix-blend-mode: screen;
   opacity: .7;
 }
@@ -43,7 +43,7 @@ body::before {
   opacity: .35;
   pointer-events: none;
   z-index: 0;
-  animation: cOrbFloat 24s ease-in-out normal;
+  animation: cOrbFloat 24s ease-in-out infinite;
   mix-blend-mode: screen;
 }
 .c-orb.o1 { width: 320px; height: 320px; background: #22d3ee; top: 10%; left: 5%; animation-delay: 0s; }
@@ -142,7 +142,7 @@ h1, h2, h3, .nx-grad {
   filter: saturate(1.25) contrast(1.06) !important;
 }
 .shop-card-badge {
-  animation: cPulse 2s ease-in-out normal !important;
+  animation: cPulse 2s ease-in-out infinite !important;
 }
 @keyframes cPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, .55); }
@@ -171,7 +171,7 @@ h1, h2, h3, .nx-grad {
   top: 0; left: 0; right: 0 !important;
   height: 2px !important;
   background: linear-gradient(90deg, transparent, var(--c-cyan), var(--c-amber), var(--c-violet), transparent) !important;
-  animation: cSweep 5s linear normal !important;
+  animation: cSweep 5s linear infinite !important;
 }
 @keyframes cSweep {
   0% { transform: translateX(-100%); }
@@ -244,7 +244,7 @@ h1, h2, h3, .nx-grad {
 }
 .nx-car-ring {
   box-shadow: 0 0 80px 8px rgba(34, 211, 238, .4) !important;
-  animation: cRing 4s ease-in-out normal !important;
+  animation: cRing 4s ease-in-out infinite !important;
 }
 @keyframes cRing {
   0%, 100% { transform: scale(1); opacity: .65; }

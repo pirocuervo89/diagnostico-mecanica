@@ -36,7 +36,7 @@ body::before {
     radial-gradient(circle at 80% 30%, rgba(34,211,238,.14), transparent 42%),
     radial-gradient(circle at 50% 80%, rgba(244,114,182,.12), transparent 44%);
   filter: blur(40px);
-  animation: nfBgDrift 26s ease-in-out normal alternate;
+  animation: nfBgDrift 26s ease-in-out infinite alternate;
 }
 @keyframes nfBgDrift {
   from { transform: translate3d(-2%, -1%, 0) scale(1.02); }
@@ -132,7 +132,7 @@ body::before {
   background: linear-gradient(135deg, var(--nf-amber), var(--nf-magenta)) !important;
   color: #0b0b12 !important;
   box-shadow: 0 0 18px rgba(251, 191, 36, .55);
-  animation: nfPulse 2.4s ease-in-out normal;
+  animation: nfPulse 2.4s ease-in-out infinite;
 }
 
 /* ---------- Botones futuristas ---------- */
@@ -246,7 +246,7 @@ input:focus, select:focus, textarea:focus {
   inset: 0;
   background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.12) 50%, transparent 60%);
   background-size: 200% 100%;
-  animation: nfShimmer 4.5s linear normal;
+  animation: nfShimmer 4.5s linear infinite;
   pointer-events: none;
   mix-blend-mode: overlay;
 }
