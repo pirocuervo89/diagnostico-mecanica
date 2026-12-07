@@ -48,4 +48,24 @@
   .ambient * {
     animation: none !important;
   }
+
+  /* Inicio y barra de progreso: bucles que obligan a recalcular estilos de
+     todo el documento en cada frame (medido: 2,3 s de CPU cada 10 s y 9 FPS).
+     Esta hoja carga la última, así que gana también a los !important de
+     cosmos.css y stellar.css. */
+  .nx-home *,
+  .nx-home *::before,
+  .nx-home *::after,
+  .scroll-progress,
+  .scroll-progress *,
+  .scroll-progress *::before,
+  .scroll-progress *::after {
+    animation: none !important;
+  }
+
+  /* Orbes del hero: desenfoques grandes que la GPU recomponía sin parar. */
+  .nx-glow {
+    filter: blur(28px) !important;
+    opacity: .45 !important;
+  }
 }
