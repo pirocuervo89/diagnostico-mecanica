@@ -185,7 +185,13 @@ app.get('/descargar', (_req, res) => {
 
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
-  extensions: ['html']
+  extensions: ['html'],
+  // El HTML no se cachea: la app Android (TWA) no tiene Ctrl+F5 y se quedaría
+  // con un index antiguo que apunta a CSS/JS ya corregidos. Los assets sí se
+  // cachean una hora; el index se revalida por ETag (304 si no cambió).
+  setHeaders(res, filePath) {
+    if (/\.html?$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+  }
 }));
 
 // Solo las rutas de la aplicación devuelven la página principal. Una petición
@@ -197,6 +203,7 @@ const ASSET_PATH = /\.(?:js|mjs|css|map|png|jpe?g|webp|avif|gif|svg|ico|woff2?|t
 app.use((req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
   if (ASSET_PATH.test(req.path)) return next();
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 

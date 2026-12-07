@@ -5681,3 +5681,31 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
+
+// La app Android (TWA/PWA) no se recarga sola al volver a primer plano: puede
+// seguir mostrando un index antiguo que apunta a CSS/JS ya corregidos. Al
+// recuperar el foco comparamos el ETag del index con el del arranque y, si el
+// servidor tiene una versión nueva, recargamos una sola vez.
+if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+  let etagIndex = null;
+  let ultimaComprobacion = 0;
+  const leerEtag = () => fetch('/index.html', { method: 'HEAD', cache: 'no-store' })
+    .then(res => res.headers.get('etag') || '')
+    .catch(() => '');
+
+  leerEtag().then(etag => { etagIndex = etag; });
+
+  const comprobarActualizacion = async () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    const ahora = Date.now();
+    if (ahora - ultimaComprobacion < 60000) return;
+    ultimaComprobacion = ahora;
+    const etag = await leerEtag();
+    if (!etag) return;
+    if (etagIndex && etag !== etagIndex) { location.reload(); return; }
+    etagIndex = etag;
+  };
+
+  document.addEventListener('visibilitychange', comprobarActualizacion);
+  window.addEventListener('focus', comprobarActualizacion);
+}
