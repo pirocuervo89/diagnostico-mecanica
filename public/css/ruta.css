@@ -2486,6 +2486,34 @@ body.viendo-ruta .pwa-install { display: none !important; }
 .view-gps-fullscreen .ruta-fab-brujula,
 .ruta-fab-brujula { top: auto !important; bottom: 572px !important; }
 
+/* --- Columna derecha de botones flotantes: ordenados y espaciados --- */
+.view-gps-fullscreen .ruta-fab-gps,
+.ruta-fab-gps { bottom: 60px !important; }
+.view-gps-fullscreen .ruta-fab-noche,
+.ruta-fab-noche { bottom: 124px !important; }
+.view-gps-fullscreen .ruta-fab-full,
+.ruta-fab-full { bottom: 188px !important; }
+.view-gps-fullscreen .ruta-fab-trafico,
+.ruta-fab-trafico { bottom: 252px !important; }
+.view-gps-fullscreen .ruta-fab-3d,
+.ruta-fab-3d { bottom: 316px !important; }
+.view-gps-fullscreen .ruta-fab-ar,
+.ruta-fab-ar { bottom: 380px !important; }
+.view-gps-fullscreen .ruta-fab-chat,
+.ruta-fab-chat { top: auto !important; bottom: 444px !important; }
+.view-gps-fullscreen .ruta-fab-voz,
+.ruta-fab-voz { top: auto !important; bottom: 508px !important; }
+.view-gps-fullscreen .ruta-fab-brujula,
+.ruta-fab-brujula { top: auto !important; bottom: 572px !important; }
+
+/* Demo / calibrar / ancho / parar: por encima de la brújula */
+.view-gps-fullscreen .ruta-fab-demo,
+.ruta-fab-demo { bottom: 630px !important; }
+.view-gps-fullscreen .ruta-fab-calibrar,
+.ruta-fab-calibrar { bottom: 670px !important; }
+.view-gps-fullscreen .ruta-fab-ancho,
+.ruta-fab-ancho { bottom: 710px !important; }
+
 /* --- Panel de rotación: izquierda, centrado vertical --- */
 .view-gps-fullscreen .ruta-rotacion-panel,
 .ruta-rotacion-panel {
