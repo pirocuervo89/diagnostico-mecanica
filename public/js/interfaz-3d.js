@@ -9,6 +9,37 @@
   'use strict';
 
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------------------------------------------------------------- miniaturas
+     Son contenido, no adorno: se montan también con movimiento reducido. */
+  const miniaturas = [
+    'chat', 'testigos', 'ficha', 'garaje', 'obd', 'dtc', 'tienda',
+    'tutoriales', 'informe', 'sala', 'foro', 'planes', 'fiabilidad', 'centinela'
+  ];
+  document.querySelectorAll('.nx-tiles .nx-tile').forEach((tile, i) => {
+    const nombre = miniaturas[i];
+    if (!nombre) return;
+    const img = document.createElement('img');
+    img.className = 'i3d-tile-photo';
+    img.src = `/img/mini/${nombre}.webp`;
+    img.alt = '';
+    img.width = 176;
+    img.height = 110;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.setAttribute('aria-hidden', 'true');
+    tile.classList.add('has-photo');
+    tile.prepend(img);
+  });
+
+  /* Los accesos con foto del menú también lo cierran al elegir sección. */
+  document.querySelectorAll('.i3d-menu-rail [data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (typeof window.closeAppMenu === 'function') window.closeAppMenu();
+      else document.getElementById('appMenu')?.setAttribute('hidden', '');
+    });
+  });
+
   if (reduce) {
     document.documentElement.classList.add('i3d-reduce');
     return;

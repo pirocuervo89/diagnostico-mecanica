@@ -287,3 +287,280 @@
   .i3d-ripple { display: none !important; }
   .nx-tile, .shop-card, .tp-card, .garage-card, .forum-case-card, .cap-card, .lm-product, .product { transform: none !important; }
 }
+
+/* ==========================================================================
+   9. NIVEL 2026 · EMBLEMA 3D, MINIATURAS Y ACABADO HUD
+   Capa final: se carga después de todas las hojas y manda en la cascada.
+   Sin bucles infinitos: animaciones de una pasada o al interactuar.
+   ========================================================================== */
+
+/* --- 9.1 Cabecera y emblema --------------------------------------------- */
+.topbar {
+  background: linear-gradient(180deg, rgba(9, 11, 24, .97), rgba(6, 8, 17, .88)) !important;
+  border-bottom-color: rgba(125, 235, 255, .16) !important;
+  box-shadow:
+    0 22px 50px rgba(0, 0, 0, .55),
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    inset 0 -1px 0 rgba(125, 235, 255, .12) !important;
+}
+.topbar .brand { perspective: 760px; }
+.topbar .brand-mark {
+  position: relative;
+  background:
+    radial-gradient(120% 120% at 26% 14%, rgba(255, 255, 255, .65), transparent 38%),
+    conic-gradient(from 215deg at 32% 22%, #ede9fe, #a78bfa 24%, #22d3ee 50%, #6d28d9 73%, #f5f3ff 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .8),
+    inset 0 -8px 14px rgba(30, 27, 75, .45),
+    0 8px 16px rgba(0, 0, 0, .55),
+    0 0 26px rgba(139, 92, 246, .5),
+    4px 4px 0 rgba(67, 34, 150, .8),
+    8px 8px 0 rgba(25, 20, 60, .7) !important;
+  transform: rotateX(9deg) rotateY(-14deg) translateZ(6px);
+  transition: transform .5s var(--i3d-ease), box-shadow .5s var(--i3d-ease);
+  animation: i3dLogoIn .8s 3.5s var(--i3d-ease-out) backwards;
+  will-change: transform;
+}
+.topbar .brand:hover .brand-mark {
+  transform: rotateX(0deg) rotateY(-4deg) translateZ(8px) scale(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    inset 0 -8px 14px rgba(30, 27, 75, .4),
+    0 12px 22px rgba(0, 0, 0, .55),
+    0 0 36px rgba(139, 92, 246, .62),
+    5px 5px 0 rgba(67, 34, 150, .8),
+    9px 9px 0 rgba(25, 20, 60, .7) !important;
+}
+.topbar .brand-mark .ic { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+.brand-text strong {
+  background: linear-gradient(180deg, #fff 0%, #ece9ff 34%, #a5b4fc 62%, #67e8f9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)) drop-shadow(0 0 12px rgba(139, 92, 246, .3));
+}
+@keyframes i3dLogoIn {
+  from { opacity: .25; transform: rotateX(16deg) rotateY(-58deg) scale(.84); }
+  to { opacity: 1; transform: rotateX(9deg) rotateY(-14deg) translateZ(6px); }
+}
+
+/* --- 9.2 Dock inferior --------------------------------------------------- */
+.tabbar {
+  background: linear-gradient(180deg, rgba(10, 16, 28, .9), rgba(4, 7, 14, .99)) !important;
+  box-shadow: 0 -24px 54px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.tabbar-btn { border-radius: 13px; }
+.tabbar-btn.active {
+  background: radial-gradient(130% 100% at 50% 0%, rgba(34, 211, 238, .22), rgba(34, 211, 238, .04) 56%, transparent 82%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 10px 24px rgba(0, 0, 0, .32);
+}
+.tabbar-btn.active .ic {
+  transform: translateY(-3px) scale(1.18);
+  filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 20px currentColor) drop-shadow(0 3px 3px rgba(0, 0, 0, .7));
+}
+.tabbar-btn.active::after {
+  width: 30px;
+  height: 3px;
+  border-radius: 3px;
+  box-shadow: 0 0 20px currentColor;
+}
+
+/* --- 9.3 Hero: fotos flotantes y brillo ---------------------------------- */
+.nx-hero { transform-style: preserve-3d; }
+.nx-car {
+  overflow: hidden;
+  border: 1px solid rgba(125, 235, 255, .28);
+  box-shadow:
+    0 44px 92px rgba(0, 0, 0, .66),
+    0 0 0 1px rgba(125, 235, 255, .08),
+    0 0 90px rgba(34, 211, 238, .16),
+    inset 0 1px 0 rgba(255, 255, 255, .2) !important;
+}
+.nx-car-label, .nx-car-tag { z-index: 4; }
+.i3d-photo-stack {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, .5));
+  pointer-events: none;
+}
+.i3d-photo-stack img {
+  width: 58px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 1px solid rgba(190, 242, 255, .45);
+  background: #0a1220;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 8px 16px rgba(0, 0, 0, .42);
+  margin-left: -18px;
+  transform-origin: 50% 100%;
+  transition: transform .5s var(--i3d-ease-out);
+}
+.i3d-photo-stack img:first-child { margin-left: 0; opacity: .66; transform: rotate(-8deg) translateY(-6px); }
+.i3d-photo-stack img:nth-child(2) { transform: rotate(-1deg) translateY(-2px); }
+.i3d-photo-stack img:nth-child(3) { transform: rotate(6deg); }
+@media (hover: hover) and (pointer: fine) {
+  .nx-hero:hover .i3d-photo-stack img:first-child { transform: rotate(-13deg) translate(-6px, -11px); }
+  .nx-hero:hover .i3d-photo-stack img:nth-child(3) { transform: rotate(10deg) translate(4px, -2px); }
+}
+@media (max-width: 900px) {
+  .i3d-photo-stack { right: 10px; bottom: 10px; }
+  .i3d-photo-stack img { width: 50px; height: 33px; margin-left: -16px; }
+  .i3d-photo-stack img:first-child { transform: rotate(-7deg) translateY(-5px); }
+}
+.i3d-sheen {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -55%;
+  width: 38%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, .22) 45%, rgba(190, 242, 255, .35) 50%, transparent 100%);
+  transform: skewX(-16deg);
+  mix-blend-mode: screen;
+  animation: i3dSheen 1.25s 3.6s var(--i3d-ease-out) 1 backwards;
+}
+@keyframes i3dSheen {
+  0% { opacity: 0; transform: translateX(0) skewX(-16deg); }
+  25% { opacity: .9; }
+  100% { opacity: 0; transform: translateX(480%) skewX(-16deg); }
+}
+
+/* --- 9.4 Miniaturas en las tarjetas de inicio ---------------------------- */
+.nx-tile.has-photo { position: relative; }
+.nx-tile .i3d-tile-photo {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 68px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 11px;
+  border: 1px solid rgba(190, 242, 255, .35);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .3);
+  z-index: 0;
+  opacity: .95;
+  pointer-events: none;
+  transition: transform .45s var(--i3d-ease), opacity .45s;
+}
+.nx-tile.has-photo .nx-tile-num { display: none; }
+.nx-tile:hover .i3d-tile-photo { transform: translateY(-2px) rotate(-2deg) scale(1.07); opacity: 1; }
+@media (max-width: 900px) {
+  .nx-tile .i3d-tile-photo { top: 12px; right: 14px; width: 62px; height: 40px; }
+}
+
+/* --- 9.5 Menú: accesos con foto y filas de cristal ----------------------- */
+.app-menu-sheet {
+  border: 1px solid rgba(125, 235, 255, .16);
+  box-shadow: 0 40px 90px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.app-menu-head h2 {
+  background: linear-gradient(90deg, #fff, #c7d2fe 58%, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.i3d-menu-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 14px;
+  perspective: 800px;
+}
+.i3d-menu-rail button {
+  position: relative;
+  height: 78px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(125, 235, 255, .24);
+  background: #08101c;
+  cursor: pointer;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .12);
+  transform-style: preserve-3d;
+  transition: transform .35s var(--i3d-ease), box-shadow .35s, border-color .35s;
+  animation: i3dRailIn .5s var(--i3d-ease-out) backwards;
+  -webkit-tap-highlight-color: transparent;
+}
+.i3d-menu-rail button:nth-child(2) { animation-delay: .05s; }
+.i3d-menu-rail button:nth-child(3) { animation-delay: .1s; }
+.i3d-menu-rail button:nth-child(4) { animation-delay: .15s; }
+@keyframes i3dRailIn {
+  from { opacity: 0; transform: translateY(12px) rotateX(4deg); }
+  to { opacity: 1; transform: none; }
+}
+.i3d-menu-rail img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .72;
+  transform: scale(1.02);
+  transition: transform .6s var(--i3d-ease-out), opacity .4s;
+}
+.i3d-menu-rail button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 8, 14, .04) 18%, rgba(4, 8, 14, .9) 100%),
+    linear-gradient(120deg, rgba(34, 211, 238, .18), transparent 55%);
+}
+.i3d-menu-rail span {
+  position: absolute;
+  left: 9px;
+  right: 7px;
+  bottom: 7px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ecfdff;
+  font: 800 10px/1 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 10px #000;
+}
+.i3d-menu-rail span::after { content: '›'; color: #67e8f9; font-size: 14px; }
+.i3d-menu-rail button:hover {
+  transform: translateY(-3px);
+  border-color: rgba(125, 235, 255, .5);
+  box-shadow: 0 18px 32px rgba(0, 0, 0, .55), 0 0 26px rgba(34, 211, 238, .18);
+}
+.i3d-menu-rail button:hover img { transform: scale(1.1); opacity: .88; }
+@media (max-width: 520px) {
+  .i3d-menu-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .i3d-menu-rail button { height: 92px; }
+}
+#appMenuGrid button {
+  background:
+    radial-gradient(140% 120% at 0% 0%, rgba(34, 211, 238, .1), transparent 45%),
+    linear-gradient(150deg, rgba(22, 30, 52, .94), rgba(8, 12, 22, .92)) !important;
+  border-color: rgba(125, 235, 255, .14) !important;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+}
+#appMenuGrid button:hover {
+  border-color: rgba(125, 235, 255, .38) !important;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .46), 0 0 24px rgba(34, 211, 238, .12), inset 0 1px 0 rgba(255, 255, 255, .1) !important;
+}
+#appMenuGrid button .ic {
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)) drop-shadow(0 0 9px rgba(34, 211, 238, .28));
+}
+
+/* --- 9.6 Detalles finales ------------------------------------------------ */
+.nx-hero-copy h1 { text-shadow: 0 2px 0 rgba(0, 0, 0, .3), 0 18px 40px rgba(0, 0, 0, .4); }
+.nx-ruta-cta, .nx-shop-cta {
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar .brand-mark, .i3d-sheen, .i3d-menu-rail button { animation: none !important; }
+  .i3d-photo-stack img { transition: none; }
+}

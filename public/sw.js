@@ -1,4 +1,4 @@
-const CACHE = 'dm-app-v233';
+const CACHE = 'dm-app-v234';
 const CORE = [
   '/',
   '/index.html',
@@ -40,6 +40,12 @@ const CORE = [
   '/img/app/icon-512.png',
   '/img/app/icon-maskable-512.png',
   '/img/app/apple-touch-icon.png',
+  '/img/mini/home.webp',
+  '/img/mini/garaje.webp',
+  '/img/mini/centinela.webp',
+  '/img/mini/obd.webp',
+  '/img/mini/ruta.webp',
+  '/img/mini/tienda.webp',
   '/video/wake-loop.webm'
 ];
 
