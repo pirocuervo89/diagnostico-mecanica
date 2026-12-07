@@ -101,6 +101,15 @@ body {
   50% { opacity: .6; }
 }
 
+/* ========== ICONOS (SVG sprite) ========== */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ic {
+  width: 1.15em; height: 1.15em;
+  fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+  flex: 0 0 auto; vertical-align: -.18em;
+}
+
 /* ========== TOPBAR ========== */
 .topbar {
   position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
