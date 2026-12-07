@@ -47,6 +47,29 @@
 
   document.documentElement.classList.add('i3d');
 
+  /* ------------------------------------------------- cabecera al hacer scroll
+     En móvil la barra fija tapaba las tarjetas al bajar. Se aparta con un
+     transform y vuelve al subir; un solo frame por evento y listener pasivo. */
+  const topbar = document.getElementById('topbar');
+  const enMovil = window.matchMedia && window.matchMedia('(max-width: 900px), (pointer: coarse)');
+  if (topbar && enMovil.matches) {
+    let ultimo = window.scrollY;
+    let frame = 0;
+    const revisar = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const abierto = document.getElementById('menuBtn')?.getAttribute('aria-expanded') === 'true'
+        || document.body.classList.contains('modal-open');
+      const delta = y - ultimo;
+      if (!abierto && y > 96 && delta > 6) document.body.classList.add('i3d-bajando');
+      else if (delta < -6 || y <= 96) document.body.classList.remove('i3d-bajando');
+      ultimo = y;
+    };
+    window.addEventListener('scroll', () => {
+      if (!frame) frame = requestAnimationFrame(revisar);
+    }, { passive: true });
+  }
+
   /* ---------------------------------------------------------------- revelado */
   const tarjetas = [
     '.nx-tile', '.shop-card', '.tp-card', '.garage-card', '.forum-case-card',

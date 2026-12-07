@@ -564,3 +564,23 @@
   .topbar .brand-mark, .i3d-sheen, .i3d-menu-rail button { animation: none !important; }
   .i3d-photo-stack img { transition: none; }
 }
+
+/* --- 9.7 Cabecera móvil: opaca y apartada al bajar ------------------------ */
+/* En móvil movil-ligero.css apaga backdrop-filter, así que el degradado
+   translúcido del topbar dejaba ver las tarjetas por detrás y parecía que se
+   solapaban. Fondo opaco y, al bajar, la barra se aparta: las tarjetas se
+   leen enteras. Vuelve en cuanto se sube. Solo transform, sin bucles. */
+html { scroll-padding-top: calc(var(--topbar-h) + 12px); }
+:is(.nx-tile, .nx-tiles, .nx-section-head, .home-scanners) {
+  scroll-margin-top: calc(var(--topbar-h) + 14px);
+}
+@media (max-width: 900px), (pointer: coarse) {
+  /* #topbar gana a «.topbar, header.topbar» de aurora.css, que también usa
+     !important y tiene más especificidad que una clase suelta. */
+  #topbar {
+    background: linear-gradient(180deg, #080b16 0%, #060810 100%) !important;
+    transition: transform .26s var(--i3d-ease), box-shadow .26s ease;
+    will-change: transform;
+  }
+  body.i3d-bajando #topbar { transform: translateY(-100%); }
+}
