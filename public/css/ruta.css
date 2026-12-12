@@ -2466,6 +2466,13 @@ body.viendo-ruta .pwa-install { display: none !important; }
    GPS · POSICIONAMIENTO LIMPIO DE BOTONES (sin solapamiento)
    ============================================================ */
 
+/* Los FAB deben anclarse al HUD con la posición absoluta de la regla base.
+   Un `position: relative` heredado los sacaba del viewport y los apilaba
+   fuera de pantalla (el GPS quedaba en y=-60 y no se podía pulsar). */
+.ruta-hud .ruta-fab:not(.ruta-fab-reportar):not(.ruta-fab-parar) {
+  position: absolute !important;
+}
+
 /* --- Columna derecha de botones flotantes: ordenados y espaciados --- */
 .view-gps-fullscreen .ruta-fab-gps,
 .ruta-fab-gps { bottom: 60px !important; }

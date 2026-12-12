@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="/css/omega.css?v=20261119a">
   <link rel="stylesheet" href="/css/aurora.css?v=20261119a">
   <link rel="stylesheet" href="/css/halo.css?v=20261120b">
-  <link rel="stylesheet" href="/css/ruta.css?v=20261129b6">
+  <link rel="stylesheet" href="/css/ruta.css?v=20261207c">
   <link rel="stylesheet" href="/css/admin.css?v=20261205a2">
   <link rel="stylesheet" href="/css/centinela.css?v=20261130a1">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261207b">
@@ -141,7 +141,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <ul class="nx-boot-list">
       <li>Núcleo local listo</li>
       <li>9.201 códigos cargados</li>
-      <li>454 averías a mano</li>
+      <li>941 averías a mano</li>
       <li>IA en línea</li>
     </ul>
     <div class="nx-boot-bar" aria-hidden="true"><span></span></div>
@@ -321,7 +321,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         <ul class="nx-trust">
           <li><svg class="ic"><use href="#i-check"></use></svg> 9.201 códigos</li>
-          <li><svg class="ic"><use href="#i-check"></use></svg> 454 averías</li>
+          <li><svg class="ic"><use href="#i-check"></use></svg> 941 averías</li>
           <li><svg class="ic"><use href="#i-check"></use></svg> Gratis para empezar</li>
         </ul>
       </div>
@@ -625,12 +625,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </article>
       <article class="kpi">
         <span class="kpi-icon"><svg class="ic"><use href="#i-pulse"></use></svg></span>
-        <div><strong id="statSymptoms" data-stat="symptoms">454</strong><span>Síntomas de avería</span></div>
+        <div><strong id="statSymptoms" data-stat="symptoms">941</strong><span>Síntomas de avería</span></div>
         <em>Causas y comprobaciones</em>
       </article>
       <article class="kpi">
         <span class="kpi-icon"><svg class="ic"><use href="#i-cart"></use></svg></span>
-        <div><strong id="statProducts" data-stat="products">500</strong><span>Productos de taller</span></div>
+        <div><strong id="statProducts" data-stat="products">—</strong><span>Productos de taller</span></div>
         <em>Herramientas y recambios</em>
       </article>
       <article class="kpi">
@@ -755,7 +755,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <h2>¿Qué le ocurre al vehículo?</h2>
         <p>Selecciona un síntoma o explora una solución por sistema. Verás causas probables, comprobaciones paso a paso y siguientes pasos.</p>
       </div>
-      <span class="page-meta"><svg class="ic"><use href="#i-pulse"></use></svg> <b data-stat="symptoms">454</b> síntomas · <b id="diagSystemCount">12</b> sistemas</span>
+      <span class="page-meta"><svg class="ic"><use href="#i-pulse"></use></svg> <b data-stat="symptoms">941</b> síntomas · <b id="diagSystemCount">12</b> sistemas</span>
     </header>
 
     <div class="shop-how" role="note" aria-label="Cómo usar el diagnóstico guiado">
@@ -1839,7 +1839,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <input id="shopQuery" type="search" placeholder="Busca: pastillas de freno, filtro de aceite, amortiguador…" autocomplete="off" aria-label="Buscar en la tienda">
       </label>
       <button class="btn ghost sm" id="shopClearQuery" type="button" hidden>Limpiar</button>
-      <span class="shop-search-hint">2.700 productos verificados</span>
+      <span class="shop-search-hint">Productos con precio, foto y enlace comprobados</span>
     </div>
     <div class="shop-how" role="note" aria-label="Cómo usar la tienda">
       <b>Cómo usar la tienda (paso a paso):</b>
@@ -1915,7 +1915,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <h2>Encuentra la pieza para tu coche</h2>
         <p>Busca por modelo, elige la sección y compara precios. Cada ficha indica para qué coches está declarada.</p>
       </div>
-      <span class="page-meta"><svg class="ic"><use href="#i-cart"></use></svg> <b data-stat="products">500</b> productos</span>
+      <span class="page-meta"><svg class="ic"><use href="#i-cart"></use></svg> <b data-stat="products">—</b> productos</span>
     </header>
 
     <div class="catalog-search-panel panel">
@@ -2374,7 +2374,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
       <div id="forumAuthSignedOut">
         <div class="forum-auth-copy">
           <span class="cap-ico"><svg class="ic"><use href="#i-lock"></use></svg></span>
-          <div><h3>Participa con tu cuenta local</h3><p class="muted">Sin correo ni servicios externos. La primera cuenta creada administra la moderación de esta instalación.</p><p class="persistencia-aviso">En el plan gratuito de Render el disco es efímero: las cuentas y los casos pueden perderse al reiniciar si no hay copia en Supabase.</p></div>
+          <div><h3>Participa en la comunidad</h3><p class="muted">Sin correo ni servicios externos. Publica tus casos y ayuda a otros mecánicos.</p></div>
         </div>
         <div class="forum-auth-tabs" role="tablist" aria-label="Acceso al foro">
           <button id="forumTabLogin" class="active" type="button" role="tab" aria-selected="true" aria-controls="forumLoginForm" tabindex="0">Entrar</button>
@@ -2460,7 +2460,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 
         <div id="forumListView">
           <div class="forum-list-head">
-            <div><strong id="forumListCount">0 casos</strong><span class="muted"> · conocimiento guardado en esta instalación</span></div>
+            <div><strong id="forumListCount">0 casos</strong><span class="muted"> · conocimiento de la comunidad</span></div>
             <button id="forumRefreshBtn" class="btn ghost sm" type="button"><svg class="ic"><use href="#i-refresh"></use></svg> Actualizar</button>
           </div>
           <div id="forumList" class="forum-list"></div>
@@ -2824,7 +2824,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
       <button type="submit" style="padding:8px 16px;border-radius:8px;border:none;background:#ff6b35;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Suscribirme</button>
     </form>
     <p id="newsletterMsg" style="margin:6px 0 0;font-size:11px;color:var(--muted,#8a93a6);"></p>
-    <p class="persistencia-aviso">Aviso: en el plan gratuito de Render la newsletter se guarda en disco efímero y puede perderse al reiniciar el servicio. Si configuras BREVO_API_KEY, la copia de tu suscripción viaja además a Brevo.</p>
+    <p class="persistencia-aviso">Tus datos se usan solo para enviarte la newsletter y puedes darte de baja cuando quieras.</p>
   </div>
 </footer>
 
@@ -2879,9 +2879,9 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/micro-permiso.js?v=20261120b"></script>
 
 <script src="/js/visual-glow.js?v=20261116c"></script>
-<script src="/js/tienda.js?v=20261206a1"></script>
+<script src="/js/tienda.js?v=20261207c1"></script>
 <script src="/js/planes.js?v=20261113a"></script>
-<script src="/js/app.js?v=20261207b"></script>
+<script src="/js/app.js?v=20261207c"></script>
 <script src="/js/interfaz-3d.js?v=20261207d"></script>
 <script src="/js/centinela.js?v=20261130a1"></script>
 <script src="/js/scroll-debug.js?v=20261111a" defer></script>

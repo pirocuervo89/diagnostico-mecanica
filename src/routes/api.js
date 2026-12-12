@@ -536,8 +536,18 @@ router.get('/stats', (_req, res) => {
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count);
 
+  // El recuento debe coincidir con la tienda: catálogo base + tuning y
+  // escáneres, sin duplicar fichas que ya existen por nombre.
+  const seenShopNames = new Set();
+  const shopList = [...productList, ...shopExtraProducts()].filter(p => {
+    const key = String(p.name || '').trim().toLowerCase();
+    if (!key || seenShopNames.has(key)) return false;
+    seenShopNames.add(key);
+    return true;
+  });
+
   const productCategories = {};
-  for (const p of productList) {
+  for (const p of shopList) {
     const cat = p.category || 'Sin categoría';
     productCategories[cat] = (productCategories[cat] || 0) + 1;
   }
@@ -545,7 +555,7 @@ router.get('/stats', (_req, res) => {
   res.json({
     dtc: dtcList.length,
     symptoms: symptomList.length,
-    products: productList.length,
+    products: shopList.length,
     vehicles: readVehicles().length,
     tuning: (readJSON('tuning.json').packages || []).length,
     tuningProducts: (readJSON('tuning-products.json').items || []).length,

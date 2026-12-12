@@ -121,7 +121,7 @@
     total.querySelector('[data-shop-sections]').textContent = sections;
     total.querySelector('[data-shop-brands]').textContent = brands;
     const hint = document.querySelector('.shop-search-hint');
-    if (hint) hint.textContent = `${state.all.length.toLocaleString('es-ES')} productos con precio y foto`;
+    if (hint) hint.textContent = `${state.all.length.toLocaleString('es-ES')} productos con precio, foto y enlace`;
   }
 
   function pintarCategorias() {

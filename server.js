@@ -183,6 +183,21 @@ app.get('/descargar', (_req, res) => {
   res.sendFile(apk);
 });
 
+// El panel de afiliados es interno: sin sesión de administrador no existe.
+// Se protege antes del estático porque también se sirve como /panel-afiliados.
+app.get(['/panel-afiliados.html', '/panel-afiliados'], (req, res, next) => {
+  try {
+    let token = '';
+    for (const part of String(req.headers.cookie || '').split(';')) {
+      const [key, ...rest] = part.trim().split('=');
+      if (key === 'dym_forum_session') { token = decodeURIComponent(rest.join('=') || ''); break; }
+    }
+    const user = token ? userFromSession(token) : null;
+    if (user && user.role === 'admin' && !user.banned) return next();
+  } catch { /* sesión inválida: se trata como anónimo */ }
+  return res.status(404).send('<!doctype html><html lang="es"><meta charset="utf-8"><title>404 · Recurso no encontrado</title><p>Recurso no encontrado.</p></html>');
+});
+
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
   extensions: ['html'],

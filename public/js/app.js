@@ -868,7 +868,7 @@ async function loadStats() {
     };
     setStat('dtc', s.dtc || 9201);
     setStat('symptoms', s.symptoms || 0);
-    setStat('products', s.products || 235);
+    setStat('products', s.products || 3152);
     renderDataCharts(s);
   } catch (err) {
     console.warn('Error cargando estadísticas:', err.message);
@@ -2692,7 +2692,7 @@ function renderChatExtras(res) {
             <small>${esc(ref.vehicle || 'Vehículo no indicado')} · ${(ref.dtcs || []).map(esc).join(', ') || 'Sin DTC'}</small>
           </button>`).join('')}
       </div>
-      <p class="forum-note">Solo se muestran casos guardados en esta instalación. La confianza depende de la coincidencia y de si la solución está verificada.</p>
+      <p class="forum-note">Solo se muestran casos de la comunidad. La confianza depende de la coincidencia y de si la solución está verificada.</p>
     </div>` : '';
   const webPanel = web.length ? `
     <div class="panel recommended-panel web-refs-panel">
@@ -5218,6 +5218,9 @@ async function openProductSheet(id) {
   }
   if (!p._fitment) p = catalogEnrich(p);
   const fit = p._fitment;
+  const audited = Boolean(p.verifiedAt) || Number(p.verificationScore || 0) > 0;
+  const imageVerified = p.imageStatus === 'verified' && audited;
+  const linkVerified = p.linkStatus === 'verified' && audited;
   const link = p.linkStatus === 'verified' ? p.affiliateUrl : '';
   const autodoc = p.autodocUrl || autodocSearchUrl(p);
   const features = Array.isArray(p.features) ? p.features : [];
@@ -5226,8 +5229,8 @@ async function openProductSheet(id) {
       <div class="product-sheet-media">
         ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">` : `<span class="product-placeholder">${icon(productIcon(p.category))}<b>Foto pendiente</b></span>`}
         <div class="product-badges">
-          <span class="product-badge ${p.imageStatus === 'verified' ? 'verified' : 'pending'}">${p.imageStatus === 'verified' ? 'Foto verificada' : 'Foto pendiente'}</span>
-          <span class="product-badge ${p.linkStatus === 'verified' ? 'verified' : 'pending'}">${p.linkStatus === 'verified' ? 'Enlace verificado' : 'Enlace pendiente'}</span>
+          <span class="product-badge ${imageVerified ? 'verified' : 'pending'}">${imageVerified ? 'Foto verificada' : (p.image ? 'Foto disponible' : 'Foto pendiente')}</span>
+          <span class="product-badge ${linkVerified ? 'verified' : 'pending'}">${linkVerified ? 'Enlace verificado' : (p.affiliateUrl ? 'Enlace disponible' : 'Enlace pendiente')}</span>
         </div>
       </div>
       <div class="product-sheet-copy">

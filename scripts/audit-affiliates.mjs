@@ -59,7 +59,10 @@ const catalogues = [
   }
 ];
 
-const tagValue = String(process.env.AFFILIATE_TAG_AMAZON || '').trim();
+const legal = (() => {
+  try { return read('legal.json') || {}; } catch { return {}; }
+})();
+const tagValue = String(process.env.AFFILIATE_TAG_AMAZON || legal.amazonTag || '').trim();
 const problems = [];
 const rows = [];
 
