@@ -635,6 +635,7 @@
       elGps.title = `GPS ±${Math.round(ultimaPrecision)} m`;
       elGps.setAttribute('aria-label', `Centrar en mi posición. Precisión ±${Math.round(ultimaPrecision)} metros`);
     }
+    actualizarPrecicionGps();
     // Si llega un fix real, el aviso de «sin señal» deja de ser cierto.
     if (!esRespaldo && elAviso && !elAviso.hidden && /^Sin señal GPS/.test(elAviso.textContent)) elAviso.hidden = true;
     // Filtro de jitter: a baja velocidad se ignoran microsaltos del GPS.
