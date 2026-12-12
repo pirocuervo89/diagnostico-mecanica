@@ -21,6 +21,14 @@
     <h1>Sin conexión</h1>
     <p>No hay internet en este momento. Vuelve a intentarlo cuando recuperes la conexión.</p>
     <a href="/">Reintentar</a>
+    <p id="retryHint" hidden>Se recargará automáticamente al volver la conexión.</p>
   </main>
+  <script>
+    (function () {
+      var hint = document.getElementById('retryHint');
+      if (hint) hint.hidden = navigator.onLine !== false;
+      window.addEventListener('online', function () { location.reload(); });
+    })();
+  </script>
 </body>
 </html>
