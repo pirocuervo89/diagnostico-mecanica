@@ -801,7 +801,9 @@ export async function callAI(prompt, opts = {}) {
     // Un proveedor gratuito que no contesta en 12 s está en cola: seguir
     // esperando solo alarga la pantalla. Se corta y se cae al motor local.
     // Las tres rutas gratuitas (POST, texto y espejo) se reparten este tope.
-    const hardCap = provider.free ? 22000 : 20000;
+    // Maya Code necesita más margen para leer un archivo y devolver un parche.
+    // Es opcional: las llamadas normales conservan su tope corto.
+    const hardCap = Math.max(2000, Math.min(Number(opts.hardCapMs) || (provider.free ? 22000 : 20000), 90000));
     const wantedTimeout = provider.free
       ? Math.max(Number(opts.timeoutMs) || 0, requestedMax > 600 ? 24000 : 16000)
       : (Number(opts.timeoutMs) || 15000);

@@ -26,8 +26,8 @@
     status: $('#centStatus'),
     deteccion: $('#centDeteccion'),
     uso: $('#centUso'),
+    guardado: $('#centGuardado'),
     probar: $('#centProbar'),
-    mantener: $('#centMantener'),
     avisos: $('#centAvisos'),
     sensibilidad: $('#centSensibilidad'),
     duracion: $('#centDuracion'),
@@ -154,13 +154,23 @@
     } catch (_e) { return new Date(ts).toLocaleString(); }
   }
 
+  // Chrome graba webm, pero Safari/iOS puede grabar mp4. La extensión debe
+  // coincidir con el contenido real o el archivo descargado no se reproduce.
+  function extensionPara(mime = '') {
+    const tipo = String(mime).toLowerCase();
+    if (tipo.includes('mp4')) return 'mp4';
+    if (tipo.includes('quicktime')) return 'mov';
+    return 'webm';
+  }
+
   function aviso(texto, tono = 'info', ms = 5200) {
     if (!texto) return;
     el.status.textContent = texto;
     el.status.dataset.tono = tono;
     clearTimeout(aviso._t);
     aviso._t = setTimeout(() => {
-      if (armado) el.status.textContent = 'Vigilando. La cámara está activa, sin escribir hasta que haya un evento.';
+      if (grabando) el.status.textContent = 'Grabando el evento en curso.';
+      else if (armado) el.status.textContent = 'Vigilando. La cámara está activa, sin escribir hasta que haya un evento.';
     }, ms);
   }
 
@@ -182,9 +192,9 @@
     if (el.pillTexto) el.pillTexto.textContent = cfg[0];
     el.live.hidden = !(armado && estado === 'vigilando');
     el.rec.hidden = !(armado && grabando);
-    el.armar.setAttribute('aria-pressed', String(armado));
-    el.armarTexto.textContent = armado ? 'Desarmar centinela' : 'Activar modo Centinela';
-    el.armarSub.textContent = armado ? 'Cámara y micrófono activos' : 'Cámara y micrófono locales';
+    el.armar.setAttribute('aria-checked', String(armado));
+    el.armarTexto.textContent = armado ? 'Desactivar Centinela' : 'Activar Centinela';
+    el.armarSub.textContent = armado ? 'Vigilando ahora · toca para apagar' : 'Un toque para vigilar con la cámara';
     pintarDeteccion();
   }
 
@@ -299,22 +309,26 @@
     }
   }
 
-  async function purgar() {
+  // `reservarBytes` permite hacer sitio antes de guardar un clip nuevo: si el
+  // móvil está lleno, se borran primero los más antiguos y no se pierde la
+  // grabación recién detectada. `exceptoId` protege el clip en curso.
+  async function purgar({ reservarBytes = 0, exceptoId = clipActualId, silencioso = false } = {}) {
     const clips = await listarClips();
     const corte = Date.now() - LIMITES.MAX_DIAS * 24 * 60 * 60 * 1000;
+    const reserva = Math.max(0, Number(reservarBytes) || 0);
     let total = clips.reduce((n, c) => n + (c.blob?.size || 0), 0);
     const orden = [...clips].sort((a, b) => a.fecha - b.fecha);
     let borrados = 0;
     for (const c of orden) {
       const viejo = c.fecha < corte;
-      const excede = total > LIMITES.MAX_BYTES;
-      if ((viejo || excede) && c.id !== clipActualId) {
+      const excede = total + reserva > LIMITES.MAX_BYTES;
+      if ((viejo || excede) && c.id !== exceptoId) {
         await borrarClip(c.id);
         total -= c.blob?.size || 0;
         borrados++;
       }
     }
-    await actualizarUso();
+    if (!silencioso) await actualizarUso();
     return borrados;
   }
 
@@ -325,6 +339,13 @@
     let persistido = false;
     try { persistido = await navigator.storage?.persisted?.(); } catch (_e) { /* opcional */ }
     if (el.uso) el.uso.textContent = `${clips.length} clip${clips.length === 1 ? '' : 's'} · ${bytes(total)} / ${bytes(LIMITES.MAX_BYTES)} · retención ${LIMITES.MAX_DIAS} días${persistido ? ' · almacenamiento persistente' : ''}`;
+    if (el.guardado) {
+      const localOk = Boolean(window.indexedDB);
+      el.guardado.dataset.estado = localOk ? 'ok' : 'error';
+      el.guardado.textContent = localOk
+        ? (persistido ? 'Guardado automático en este móvil · protegido' : 'Guardado automático en este móvil')
+        : 'Sin guardado local en este navegador';
+    }
   }
 
   // ------------------------------------------------------------ galería
@@ -349,8 +370,8 @@
     el.gallery.replaceChildren();
     if (!clips.length) {
       const p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = 'Todavía no hay clips. Al detectar un evento se guardará aquí, solo en este dispositivo.';
+      p.className = 'muted cent-empty';
+      p.textContent = 'Guardado automático activado. Cuando detecte movimiento, una persona o un golpe, el clip aparecerá aquí sin que tengas que hacer nada. Solo se guarda en este móvil.';
       el.gallery.appendChild(p);
       if (el.count) el.count.textContent = '0';
       return;
@@ -385,7 +406,7 @@
       dl.dataset.centAccion = 'descargar';
       dl.dataset.id = clip.id;
       dl.href = url;
-      dl.download = `centinela-${new Date(clip.fecha).toISOString().replace(/[:.]/g, '-')}.webm`;
+      dl.download = `centinela-${new Date(clip.fecha).toISOString().replace(/[:.]/g, '-')}.${extensionPara(clip.mime)}`;
       dl.textContent = 'Descargar';
       acts.appendChild(dl);
 
@@ -409,7 +430,7 @@
     const clip = clipsCache.get(id);
     if (!clip || !navigator.share) { aviso('Este navegador no permite compartir archivos.', 'aviso'); return; }
     try {
-      const file = new File([clip.blob], `centinela-${id}.webm`, { type: clip.mime || 'video/webm' });
+      const file = new File([clip.blob], `centinela-${id}.${extensionPara(clip.mime)}`, { type: clip.mime || 'video/webm' });
       if (navigator.canShare && !navigator.canShare({ files: [file] })) {
         aviso('El clip no se puede compartir desde este navegador.', 'aviso');
         return;
@@ -668,16 +689,23 @@
     return new Promise((resolve, reject) => {
       const ya = [...document.scripts].find(s => s.src === src);
       if (ya && ya.dataset.cargado === '1') { resolve(); return; }
-      let s = ya;
-      if (!s) {
-        s = document.createElement('script');
-        s.src = src;
-        s.async = true;
-        document.head.appendChild(s);
-      }
-      const reloj = setTimeout(() => reject(new Error('tiempo agotado')), timeout);
+      // Un script que falló antes no vuelve a emitir load/error: se retira
+      // para que el siguiente intento cree uno nuevo de verdad.
+      if (ya) ya.remove();
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      let reloj = 0;
+      const fallar = (mensaje) => {
+        clearTimeout(reloj);
+        s.dataset.cargado = 'error';
+        s.remove();
+        reject(new Error(mensaje));
+      };
+      reloj = setTimeout(() => fallar('tiempo agotado'), timeout);
       s.addEventListener('load', () => { clearTimeout(reloj); s.dataset.cargado = '1'; resolve(); }, { once: true });
-      s.addEventListener('error', () => { clearTimeout(reloj); reject(new Error('no se pudo cargar')); }, { once: true });
+      s.addEventListener('error', () => fallar('no se pudo cargar'), { once: true });
+      document.head.appendChild(s);
     });
   }
 
@@ -996,40 +1024,55 @@
     const blob = new Blob(chunks, { type: tipo });
     chunks = [];
     const duracion = Math.max(1, Math.round((Date.now() - clipInicio) / 1000));
-    if (blob.size) {
-      const id = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
-      const clip = {
-        id,
-        fecha: clipInicio,
-        duracion,
-        motivo: [...clipRazones].join(' · ') || 'Evento',
-        severidad: clipSeveridad,
-        mime: tipo,
-        blob,
-        thumb: clipThumb || capturarMiniatura()
-      };
-      clipThumb = '';
-      clipActualId = id;
-      try {
-        await guardarClip(clip);
-        aviso(`Clip guardado (${mmss(duracion)}).`, 'ok', 4500);
-      } catch (_e) {
-        aviso('El clip se grabó, pero no se pudo guardar en el dispositivo.', 'error', 8000);
+    try {
+      if (blob.size) {
+        const id = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+        const clip = {
+          id,
+          fecha: clipInicio,
+          duracion,
+          motivo: [...clipRazones].join(' · ') || 'Evento',
+          severidad: clipSeveridad,
+          mime: tipo,
+          blob,
+          thumb: clipThumb || capturarMiniatura()
+        };
+        clipThumb = '';
+        clipActualId = id;
+        let guardado = false;
+        try {
+          await guardarClip(clip);
+          guardado = true;
+        } catch (_e) {
+          // La cuota del móvil puede estar llena justo antes de la purga. Se
+          // libera espacio de los clips más antiguos y se reintenta una vez.
+          try {
+            await purgar({ reservarBytes: blob.size, exceptoId: id, silencioso: true });
+            await guardarClip(clip);
+            guardado = true;
+          } catch (_e2) { /* se avisa abajo */ }
+        }
+        if (guardado) aviso(`Clip guardado automáticamente en este móvil (${mmss(duracion)}).`, 'ok', 4500);
+        else aviso('El clip se grabó, pero no se pudo guardar: libera espacio en el móvil.', 'error', 8000);
+        // Se protege el clip recién grabado: si el tope está lleno, la purga
+        // debe borrar los antiguos, no el que acaba de guardarse.
+        await purgar();
+        clipActualId = null;
+        await renderGaleria();
+        await actualizarUso();
+      } else {
+        clipThumb = '';
+        aviso('El evento no produjo un clip válido.', 'aviso', 5000);
       }
-      // Se protege el clip recién grabado: si el tope está lleno, la purga
-      // debe borrar los antiguos, no el que acaba de guardarse.
-      await purgar();
-      clipActualId = null;
-      await renderGaleria();
-      await actualizarUso();
-    } else {
-      aviso('El evento no produjo un clip válido.', 'aviso', 5000);
+      // Si ya empezó otro evento mientras se guardaba el anterior, su estado
+      // manda: no se puede volver a «vigilando» con la grabación en marcha.
+      if (armado && !grabando) setEstado('vigilando', 'La cámara sigue activa; la previsualización vuelve a ocultarse.');
+    } finally {
+      // Pase lo que pase, el siguiente clip no puede quedar bloqueado por una
+      // promesa de parada que nunca se resolvió.
+      deteniendoClip = null;
+      if (resolverGrabacion) { resolverGrabacion(); resolverGrabacion = null; }
     }
-    // Si ya empezó otro evento mientras se guardaba el anterior, su estado
-    // manda: no se puede volver a «vigilando» con la grabación en marcha.
-    if (armado && !grabando) setEstado('vigilando', 'La cámara sigue activa; la previsualización vuelve a ocultarse.');
-    deteniendoClip = null;
-    if (resolverGrabacion) { resolverGrabacion(); resolverGrabacion = null; }
   }
 
   function capturarMiniatura() {
@@ -1068,13 +1111,22 @@
   // ------------------------------------------------------------ avisos locales
   async function pedirAvisos(silencioso = false) {
     if (!('Notification' in window)) {
-      if (!silencioso) aviso('Este navegador no soporta avisos locales.', 'aviso');
       el.notificar.checked = false;
+      guardarConfig();
+      if (!silencioso) aviso('Este navegador no soporta avisos locales.', 'aviso');
       return false;
     }
-    if (Notification.permission === 'granted') return true;
+    if (Notification.permission === 'granted') {
+      // Si el permiso ya estaba dado de antes, el check debe reflejarlo y
+      // quedar guardado: antes el botón «Activar avisos» no hacía nada visible.
+      el.notificar.checked = true;
+      guardarConfig();
+      if (!silencioso) aviso('Avisos locales activados.', 'ok');
+      return true;
+    }
     if (Notification.permission === 'denied') {
       el.notificar.checked = false;
+      guardarConfig();
       if (!silencioso) aviso('Los avisos están bloqueados en los ajustes del sitio.', 'aviso');
       return false;
     }
@@ -1086,6 +1138,7 @@
       return permiso === 'granted';
     } catch (_e) {
       el.notificar.checked = false;
+      guardarConfig();
       if (!silencioso) aviso('No se pudieron activar los avisos.', 'aviso');
       return false;
     }
@@ -1094,7 +1147,7 @@
   function notificar(motivo, severidad) {
     if (!el.notificar.checked || !('Notification' in window) || Notification.permission !== 'granted') return;
     const titulo = severidad === 'alta' ? 'Centinela: peligro detectado' : 'Centinela: evento detectado';
-    const cuerpo = `${motivo}. Clip local en la galería.`;
+    const cuerpo = `${motivo}. Clip guardado en este móvil.`;
     const opciones = {
       body: cuerpo,
       tag: 'centinela-evento',
@@ -1142,26 +1195,22 @@
       guardarConfig();
       if (armado) aviso('Desarma y vuelve a armar para aplicar el cambio de audio.', 'aviso', 6000);
     });
-    el.notificar.addEventListener('change', () => {
-      guardarConfig();
-      if (el.notificar.checked) pedirAvisos();
+    el.notificar.addEventListener('change', async () => {
+      if (el.notificar.checked) {
+        const ok = await pedirAvisos();
+        if (!ok) { el.notificar.checked = false; guardarConfig(); }
+      } else {
+        guardarConfig();
+      }
     });
     el.mostrarMenu?.addEventListener('change', () => {
       guardarConfig();
       aplicarVisibilidadMenu();
       if (!el.mostrarMenu.checked) aviso('Centinela oculto de los menús. Puedes volver con ?centinela=1.', 'info', 7000);
     });
-    el.mantener.addEventListener('click', () => {
-      if (window.CentinelaPantalla?.mantener) {
-        window.CentinelaPantalla.mantener('centinela');
-        aviso('Pantalla encendida solicitada. Si Android la apaga, el centinela se detiene.', 'info', 5500);
-      } else {
-        aviso('Este navegador no permite mantener la pantalla encendida.', 'aviso', 6000);
-      }
-    });
     el.avisos.addEventListener('click', () => pedirAvisos());
     el.borrarTodo.addEventListener('click', async () => {
-      if (grabando) { aviso('Espera a que termine el clip antes de borrar la galería.', 'aviso', 5000); return; }
+      if (grabando || deteniendoClip) { aviso('Espera a que termine el clip antes de borrar la galería.', 'aviso', 5000); return; }
       if (!window.confirm('¿Borrar todos los clips guardados en este dispositivo?')) return;
       await borrarTodo(clipActualId);
       await renderGaleria();
@@ -1200,6 +1249,10 @@
     if (inicializado) return;
     inicializado = true;
     leerConfig();
+    if ('Notification' in window && Notification.permission === 'denied' && el.notificar.checked) {
+      el.notificar.checked = false;
+      guardarConfig();
+    }
     aplicarVisibilidadMenu();
     if (!('Notification' in window)) {
       el.avisos.disabled = true;

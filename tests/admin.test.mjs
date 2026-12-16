@@ -68,6 +68,10 @@ before(async () => {
       GA4_PROPERTY_ID: '',
       ADMIN_USERNAME: ADMIN_USER,
       ADMIN_PASSWORD,
+      MAYA_CODE_ENABLED: '1',
+      MAYA_CODE_GITHUB_TOKEN: '',
+      MAYA_CODE_PUBLISH_KEY: '',
+      GITHUB_TOKEN: '',
       FORUM_DB_PATH: path.join(TEST_DIR, 'forum.sqlite'),
       FORUM_UPLOAD_DIR: path.join(TEST_DIR, 'uploads'),
       GARAGE_DB_PATH: path.join(TEST_DIR, 'garage.sqlite'),
@@ -213,6 +217,52 @@ test('Maya administradora responde como asistente general y exige admin', async 
   assert.ok(response.body.reply.length > 40);
   assert.match(response.body.reply, /administrador|proyecto|asistente/i);
   assert.doesNotMatch(response.body.reply, /P0299|sobrealimentación|qué notas/i);
+});
+
+test('Maya Code exige administrador, lista archivos y no publica sin token', async () => {
+  const anonymous = await request('/api/admin/code/status');
+  assert.equal(anonymous.status, 401);
+
+  const normal = await request('/api/admin/code/status', { cookie: userCookie });
+  assert.equal(normal.status, 403);
+
+  const status = await request('/api/admin/code/status', { cookie: adminCookie });
+  assert.equal(status.status, 200);
+  assert.equal(status.body.enabled, true);
+  assert.equal(status.body.canPublish, false);
+  assert.equal(status.body.canApplyLocal, true);
+
+  const files = await request('/api/admin/code/files', { cookie: adminCookie });
+  assert.equal(files.status, 200);
+  assert.ok(files.body.items.some(file => file.path === 'public/index.html'));
+
+  const blocked = await request('/api/admin/code/propose', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { path: '../.env', instruction: 'Cambia el texto de la portada' }
+  });
+  assert.equal(blocked.status, 403);
+
+  const noAi = await request('/api/admin/code/propose', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { path: 'public/index.html', instruction: 'Cambia el texto de la portada' }
+  });
+  assert.equal(noAi.status, 503);
+
+  const publish = await request('/api/admin/code/publish', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { proposalId: 'no-existe', confirm: 'PUBLICAR' }
+  });
+  assert.equal(publish.status, 404);
+
+  const apply = await request('/api/admin/code/apply', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { proposalId: 'no-existe' }
+  });
+  assert.equal(apply.status, 404);
 });
 
 test('el administrador puede cerrar sesión y deja de ver el panel', async () => {

@@ -41,6 +41,12 @@ services:
         value: eur
       - key: REPORT_PRODUCT_NAME
         value: Informe técnico PRO
+      # Maya Code: destino de los commits. El token de escritura se añade
+      # aparte en Environment como MAYA_CODE_GITHUB_TOKEN (nunca aquí).
+      - key: MAYA_CODE_REPO
+        value: pirocuervo89/diagnostico-mecanica
+      - key: MAYA_CODE_BRANCH
+        value: master
       # Copia de seguridad de la base de datos y de los archivos subidos.
       # En el plan Free el disco se borra en cada despliegue: esto es lo que
       # conserva las cuentas, los coches y las facturas entre versiones.

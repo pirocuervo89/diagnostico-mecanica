@@ -2,7 +2,8 @@
 
 Maya responde desde el propio servidor con el motor experto local y, después,
 con el proveedor de IA configurado. **No usa OpenCode, no hay worker local y no
-hay cola de órdenes.** La web nunca ejecuta comandos ni modifica el repositorio.
+hay cola de órdenes.** Para código existe **Maya Code**: propone un parche, lo
+revisas y se publica como commit. Nunca ejecuta comandos de terminal.
 
 ## 1. Cuenta de administrador
 
@@ -73,11 +74,61 @@ las prioridades y las ideas de mejora; no es el chat de diagnóstico de coches.
 Si preguntas por una avería, te deriva al Chat IA normal. El historial se guarda
 en este navegador.
 
-No existe el comando `agente:` ni una cola de trabajo. Para cambiar código,
-pídelo directamente en una sesión de Freebuff/Codebuff: la web no puede llamar a
-Codebuff ni ejecutar OpenCode.
+No existe el comando `agente:` ni una cola de trabajo. Para cambios de código
+usa la sección **Maya · Código** del panel (ver abajo).
 
-## 4. Variables que ya no se usan
+## 4. Cambios de código · Maya Code
+
+Dentro de **Admin → Maya · Código** puedes elegir un archivo, explicar el cambio
+y pedirle a Maya un parche. Maya devuelve ediciones literales, el servidor las
+valida y el panel enseña el diff. Nada se escribe ni se publica hasta que pulses
+**Publicar en GitHub** y escribas `PUBLICAR` para confirmar.
+
+### Qué puede tocar
+
+- `public/` (HTML, CSS, JS, service worker y manifiesto de la PWA).
+- `src/` (backend y librerías).
+- `server.js`.
+
+Quedan fuera `.env`, `data/`, `android/`, `deploy/`, `node_modules`, `vendor`,
+configuración de Render y dependencias. Los archivos de más de 400 KB no se
+abren y Maya propone como máximo 6 ediciones por cambio.
+
+### Publicación
+
+Para publicar en producción hacen falta estas variables en Render:
+
+```env
+MAYA_CODE_REPO=pirocuervo89/diagnostico-mecanica
+MAYA_CODE_BRANCH=master
+MAYA_CODE_GITHUB_TOKEN=github_pat_...
+MAYA_CODE_PUBLISH_KEY=una-clave-larga-y-distinta-de-la-del-admin
+```
+
+El token debe ser un token fine-grained con permiso **Contents: Read and write**
+solo sobre ese repositorio. No lo pongas en el navegador ni en `render.yaml`:
+vive únicamente en el servidor. `MAYA_CODE_PUBLISH_KEY` es la segunda llave que
+se escribe en el panel justo antes de publicar; no se guarda en el navegador.
+Así una sesión admin robada no basta para escribir código. `MAYA_CODE_ENABLED=0`
+desactiva toda la sección. Si prefieres otro nombre para la variable, también se
+acepta `GITHUB_TOKEN` como respaldo.
+
+Cada publicación crea un commit en la rama indicada. Render tiene
+`autoDeploy: true`, así que lanza el despliegue y el `Dockerfile` ejecuta las
+pruebas; si alguna falla, la versión anterior sigue publicada.
+
+### Límites y seguridad
+
+- Solo la sesión administradora puede proponer, aplicar o publicar.
+- En producción no se escribe en el disco efímero: el botón **Aplicar en local**
+solo aparece fuera de producción.
+- El archivo se envía al proveedor de IA configurado (`GROQ_API_KEY`,
+`GEMINI_API_KEY`, etc.). No se envían `.env` ni datos de usuarios.
+- Maya no ejecuta comandos, no instala paquetes y no toca el APK nativo. La app
+Android que envuelve la PWA recibe los cambios de la web; el proyecto Android
+nativo no se recompila desde el panel.
+
+## 5. Variables que ya no se usan
 
 Puedes borrar de Render y del `.env`:
 

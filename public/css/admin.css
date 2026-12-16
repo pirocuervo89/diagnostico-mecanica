@@ -246,7 +246,7 @@
   .admin-lock-badge { align-self: flex-start; }
   .admin-gate { padding: 18px 15px; }
   .admin-business-grid { grid-template-columns: 1fr; }
-  .admin-business, .admin-maya { padding: 15px; }
+  .admin-business, .admin-maya, .admin-code { padding: 15px; }
   .admin-maya-form { grid-template-columns: 1fr; }
   .admin-maya-form .btn { width: 100%; }
   .admin-maya-actions { width: 100%; }
@@ -329,9 +329,86 @@
 .admin-task-copy b { font-size: 12.5px; overflow-wrap: anywhere; }
 .admin-task-copy small { color: var(--muted); font-size: 10.5px; }
 .admin-task-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Maya Code: propuesta, diff y publicación confirmada */
+.admin-code { padding: 18px; }
+.admin-code .panel-head { margin-bottom: 12px; }
+.admin-code .panel-head p { margin: 4px 0 0; font-size: 12px; line-height: 1.5; }
+.admin-code-form { display: grid; gap: 10px; }
+.admin-code-field {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font: 800 10px var(--font);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.admin-code-field select,
+.admin-code-field textarea,
+.admin-code-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 500 12.5px/1.45 var(--font);
+}
+.admin-code-field select:focus,
+.admin-code-field textarea:focus,
+.admin-code-field input:focus {
+  outline: none;
+  border-color: rgba(34, 211, 238, .55);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, .08);
+}
+.admin-code-field textarea { resize: vertical; min-height: 86px; }
+.admin-code-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.admin-code-actions .hidden { display: none; }
+.admin-code-preview {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .14);
+}
+.admin-code-preview.hidden { display: none; }
+.admin-code-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.admin-code-preview-head strong { font-size: 12.5px; line-height: 1.4; }
+.admin-code-edit { border-top: 1px solid var(--line); padding: 8px 0 0; margin-top: 8px; }
+.admin-code-edit:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.admin-code-edit summary {
+  cursor: pointer;
+  color: var(--muted);
+  font: 800 10px var(--font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.admin-code-diff { display: grid; gap: 6px; margin-top: 7px; }
+.admin-code-diff pre {
+  max-height: 220px;
+  margin: 0;
+  padding: 9px 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .22);
+  font: 500 11.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-code-removed { border-color: rgba(255, 93, 108, .3) !important; color: #ffd7db; }
+.admin-code-added { border-color: rgba(34, 197, 94, .3) !important; color: #b8f5c8; }
+
 @media (max-width: 720px) {
   .admin-split { grid-template-columns: 1fr; }
-  .admin-visits, .admin-health, .admin-tasks, .admin-accounting { padding: 15px; }
+  .admin-visits, .admin-health, .admin-tasks, .admin-accounting, .admin-code { padding: 15px; }
+  .admin-code-actions .btn { flex: 1 1 auto; }
 }
 
 /* Contabilidad real */

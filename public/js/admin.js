@@ -2,7 +2,7 @@
   'use strict';
 
   const $ = selector => document.querySelector(selector);
-  const state = { loaded: false, admin: false, metricsAt: 0, tasksAt: 0, accountingAt: 0, metrics: null, accounting: null, mayaBusy: false };
+  const state = { loaded: false, admin: false, metricsAt: 0, tasksAt: 0, accountingAt: 0, metrics: null, accounting: null, mayaBusy: false, codeStatus: null, codeFiles: [], codeProposal: null, codeBusy: false };
   let loadSeq = 0;
   const MAYA_KEY = 'dm_admin_maya_chat_v2';
   const MAYA_GREETING = 'Soy Maya. Puedo ayudarte con el proyecto, revisar el estado de la app, darte ideas de mejora o resolver dudas técnicas.';
@@ -372,6 +372,211 @@
     });
   }
 
+  function codeStatusBox(message = '', type = '') {
+    const box = $('#adminCodeStatus');
+    if (!box) return;
+    box.className = `form-status ${type}`.trim();
+    box.textContent = message;
+  }
+
+  function renderCode() {
+    const status = state.codeStatus;
+    const mode = $('#adminCodeMode');
+    const select = $('#adminCodeFile');
+    const instruction = $('#adminCodeInstruction');
+    const publishKey = $('#adminCodeKey');
+    const propose = $('#adminCodePropose');
+    const apply = $('#adminCodeApply');
+    const publish = $('#adminCodePublish');
+    const discard = $('#adminCodeDiscard');
+    if (!status) return;
+
+    if (mode) {
+      if (!status.enabled) {
+        mode.textContent = 'Desactivado';
+        mode.title = 'MAYA_CODE_ENABLED=0 en el servidor';
+      } else if (status.canPublish) {
+        mode.textContent = 'Publicación GitHub';
+        mode.title = `${status.repo} · ${status.branch}`;
+      } else {
+        mode.textContent = 'Solo propuestas';
+        mode.title = 'Falta MAYA_CODE_GITHUB_TOKEN para publicar';
+      }
+    }
+
+    if (select) {
+      const previous = select.value;
+      select.innerHTML = state.codeFiles.length
+        ? state.codeFiles.map(file => `<option value="${esc(file.path)}">${esc(file.path)} · ${Math.max(1, Math.round((Number(file.bytes) || 0) / 1024))} KB</option>`).join('')
+        : '<option value="">Sin archivos disponibles</option>';
+      if (previous && state.codeFiles.some(file => file.path === previous)) select.value = previous;
+    }
+
+    const disabled = !status.enabled || !state.codeFiles.length || state.codeBusy;
+    if (select) select.disabled = disabled;
+    if (instruction) instruction.disabled = disabled;
+    if (publishKey) publishKey.disabled = !status.publishKeyConfigured || !state.codeProposal || state.codeBusy;
+    if (propose) propose.disabled = disabled;
+    if (apply) {
+      apply.classList.toggle('hidden', !status.canApplyLocal);
+      apply.disabled = !state.codeProposal || !status.canApplyLocal || state.codeBusy;
+    }
+    if (publish) {
+      publish.disabled = !state.codeProposal || !status.canPublish || state.codeBusy;
+      publish.title = status.canPublish ? 'Crear un commit en GitHub y desplegar' : 'Falta MAYA_CODE_GITHUB_TOKEN en el servidor';
+    }
+    if (discard) discard.disabled = !state.codeProposal || state.codeBusy;
+  }
+
+  function renderCodeProposal() {
+    const proposal = state.codeProposal;
+    const box = $('#adminCodePreview');
+    const summary = $('#adminCodeSummary');
+    const meta = $('#adminCodeMeta');
+    const edits = $('#adminCodeEdits');
+    if (!box || !edits) return;
+    if (!proposal) {
+      box.classList.add('hidden');
+      edits.innerHTML = '';
+      if (summary) summary.textContent = '';
+      if (meta) meta.textContent = '';
+      renderCode();
+      return;
+    }
+
+    box.classList.remove('hidden');
+    if (summary) summary.textContent = proposal.summary || 'Cambio propuesto por Maya';
+    if (meta) meta.textContent = `${proposal.path} · +${Number(proposal.added) || 0} −${Number(proposal.removed) || 0}${proposal.provider ? ` · ${proposal.provider}` : ''}`;
+    edits.innerHTML = (proposal.edits || []).map((edit, index) => `
+      <details class="admin-code-edit" ${index === 0 ? 'open' : ''}>
+        <summary>Cambio ${index + 1}</summary>
+        <div class="admin-code-diff">
+          <pre class="admin-code-removed">${esc(edit.find)}</pre>
+          <pre class="admin-code-added">${esc(edit.replace)}</pre>
+        </div>
+      </details>
+    `).join('');
+    renderCode();
+  }
+
+  async function loadCode(force = false) {
+    if (!state.admin) return;
+    if (!force && state.codeStatus) return;
+    try {
+      const [status, files] = await Promise.all([
+        window.api('/api/admin/code/status'),
+        window.api('/api/admin/code/files')
+      ]);
+      state.codeStatus = status;
+      state.codeFiles = Array.isArray(files.items) ? files.items : [];
+      renderCode();
+      if (!status.enabled) {
+        codeStatusBox('Maya Code está desactivado en este servidor.', 'error');
+      } else if (!status.canPublish) {
+        const missing = [];
+        if (!status.githubConfigured) missing.push('MAYA_CODE_GITHUB_TOKEN');
+        if (!status.repoValid) missing.push('MAYA_CODE_REPO válido');
+        if (!status.publishKeyConfigured) missing.push('MAYA_CODE_PUBLISH_KEY');
+        codeStatusBox(`Maya puede preparar cambios. Para publicar faltan: ${missing.join(', ') || 'revisar la configuración'}.`, '');
+      } else if (!status.ai?.configured) {
+        codeStatusBox('No hay proveedor de IA configurado; Maya no podrá generar el cambio.', 'error');
+      } else {
+        codeStatusBox('');
+      }
+    } catch (error) {
+      codeStatusBox(error.message || 'No se pudo cargar Maya Code.', 'error');
+    }
+  }
+
+  async function onCodePropose() {
+    if (state.codeBusy) return;
+    const pathValue = $('#adminCodeFile')?.value || '';
+    const instruction = String($('#adminCodeInstruction')?.value || '').trim();
+    if (!pathValue || instruction.length < 8) {
+      codeStatusBox('Elige un archivo y explica el cambio con un poco más de detalle.', 'error');
+      return;
+    }
+
+    state.codeBusy = true;
+    state.codeProposal = null;
+    renderCodeProposal();
+    renderCode();
+    codeStatusBox('Maya está leyendo el archivo y preparando el cambio…');
+    try {
+      const data = await post('/api/admin/code/propose', { path: pathValue, instruction });
+      state.codeProposal = data.proposal;
+      renderCodeProposal();
+      codeStatusBox('Cambio preparado. Revisa el parche antes de publicar.', 'ok');
+    } catch (error) {
+      codeStatusBox(error.message || 'Maya no ha podido preparar el cambio.', 'error');
+    } finally {
+      state.codeBusy = false;
+      renderCode();
+    }
+  }
+
+  async function onCodePublish() {
+    if (!state.codeProposal || state.codeBusy) return;
+    const publishKey = String($('#adminCodeKey')?.value || '').trim();
+    if (!publishKey) {
+      codeStatusBox('Escribe la clave de publicación configurada en el servidor.', 'error');
+      $('#adminCodeKey')?.focus();
+      return;
+    }
+    const confirmation = window.prompt('Esto creará un commit en GitHub y Render desplegará el cambio. Escribe PUBLICAR para confirmar:');
+    if (confirmation !== 'PUBLICAR') {
+      codeStatusBox('Publicación cancelada.', '');
+      return;
+    }
+
+    state.codeBusy = true;
+    renderCode();
+    codeStatusBox('Publicando el cambio en GitHub…');
+    try {
+      const result = await post('/api/admin/code/publish', { proposalId: state.codeProposal.id, confirm: 'PUBLICAR', publishKey });
+      const short = String(result.commit || '').slice(0, 7);
+      state.codeProposal = null;
+      if ($('#adminCodeKey')) $('#adminCodeKey').value = '';
+      renderCodeProposal();
+      codeStatusBox(`Publicado${short ? ` (commit ${short})` : ''}. Render desplegará en unos minutos.`, 'ok');
+    } catch (error) {
+      codeStatusBox(error.message || 'No se pudo publicar el cambio.', 'error');
+    } finally {
+      state.codeBusy = false;
+      renderCode();
+    }
+  }
+
+  async function onCodeApply() {
+    if (!state.codeProposal || state.codeBusy) return;
+    if (!window.confirm('¿Aplicar este cambio en el servidor local? Si es backend, tendrás que reiniciar.')) return;
+    state.codeBusy = true;
+    renderCode();
+    codeStatusBox('Aplicando el cambio en local…');
+    try {
+      const result = await post('/api/admin/code/apply', { proposalId: state.codeProposal.id });
+      state.codeProposal = null;
+      renderCodeProposal();
+      codeStatusBox(result.detail || 'Cambio aplicado en local.', 'ok');
+    } catch (error) {
+      codeStatusBox(error.message || 'No se pudo aplicar el cambio.', 'error');
+    } finally {
+      state.codeBusy = false;
+      renderCode();
+    }
+  }
+
+  async function onCodeDiscard() {
+    if (!state.codeProposal || state.codeBusy) return;
+    const proposalId = state.codeProposal.id;
+    state.codeProposal = null;
+    renderCodeProposal();
+    try {
+      await post('/api/admin/code/discard', { proposalId });
+    } catch { /* la propuesta caduca sola */ }
+    codeStatusBox('Propuesta descartada.', '');
+  }
+
   function render(data) {
     const wasAdmin = state.admin;
     state.admin = Boolean(data.admin);
@@ -390,11 +595,17 @@
       if (!wasAdmin && $('#adminNewUser')) $('#adminNewUser').value = data.user?.username || '';
       $('#adminPasswordEnvNote')?.classList.toggle('hidden', !data.bootstrapConfigured);
       if (Date.now() - state.metricsAt > 60_000) loadMetrics();
-      if (!wasAdmin) { loadTasks(true); loadAccounting(true); }
+      if (!wasAdmin) { loadTasks(true); loadAccounting(true); loadCode(true); }
       return;
     }
 
     state.metricsAt = 0;
+    if (wasAdmin) {
+      state.codeStatus = null;
+      state.codeFiles = [];
+      state.codeProposal = null;
+      state.codeBusy = false;
+    }
     panel?.classList.add('hidden');
     gate?.classList.remove('hidden');
 
@@ -620,6 +831,10 @@
     $('#adminRefresh')?.addEventListener('click', () => load(true));
     $('#adminCredentialsForm')?.addEventListener('submit', onCredentialsSubmit);
     $('#adminTaskForm')?.addEventListener('submit', onTaskSubmit);
+    $('#adminCodePropose')?.addEventListener('click', onCodePropose);
+    $('#adminCodePublish')?.addEventListener('click', onCodePublish);
+    $('#adminCodeApply')?.addEventListener('click', onCodeApply);
+    $('#adminCodeDiscard')?.addEventListener('click', onCodeDiscard);
     $('#adminAccountingSync')?.addEventListener('click', syncAccounting);
     $('#adminMayaForm')?.addEventListener('submit', onMayaSubmit);
     $('#adminMayaClear')?.addEventListener('click', () => {

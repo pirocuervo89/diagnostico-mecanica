@@ -51,8 +51,8 @@
   <link rel="stylesheet" href="/css/aurora.css?v=20261119a">
   <link rel="stylesheet" href="/css/halo.css?v=20261120b">
   <link rel="stylesheet" href="/css/ruta.css?v=20261207c">
-  <link rel="stylesheet" href="/css/admin.css?v=20261205a2">
-  <link rel="stylesheet" href="/css/centinela.css?v=20261130a1">
+  <link rel="stylesheet" href="/css/admin.css?v=20261213a">
+  <link rel="stylesheet" href="/css/centinela.css?v=20261216a">
   <link rel="stylesheet" href="/css/interfaz-animada.css?v=20261207b">
   <link rel="stylesheet" href="/css/movil-ligero.css?v=20261207a">
   <link rel="stylesheet" href="/css/interfaz-3d.css?v=20261207d">
@@ -2278,7 +2278,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
       <div>
         <span class="eyebrow">VIGILANCIA LOCAL · ANDROID</span>
         <h2>Modo Centinela</h2>
-        <p>La cámara vigila alrededor del coche y guarda los clips en este dispositivo. Nada se sube a Internet.</p>
+        <p>La cámara vigila alrededor del coche y guarda los clips automáticamente en este móvil. Cada persona solo ve los suyos; nada se sube a Internet.</p>
       </div>
       <span class="cent-pill" id="centEstadoPill" data-estado="desarmado"><i></i><span id="centEstadoTexto">Desarmado</span></span>
     </header>
@@ -2289,7 +2289,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         <div class="cent-cover" id="centCover">
           <span class="cent-eye" aria-hidden="true">◉</span>
           <strong id="centCoverTitle">Centinela desarmado</strong>
-          <small id="centCoverText">Arma la vigilancia para activar la cámara.</small>
+          <small id="centCoverText">Pulsa el interruptor para activar la cámara.</small>
         </div>
         <div class="cent-live" id="centLive" hidden><i></i> VIGILANDO</div>
         <div class="cent-rec" id="centRec" hidden><i></i> REC <span id="centRecTime">00:00 / 00:15</span></div>
@@ -2301,10 +2301,18 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
       </div>
 
       <div class="cent-control">
-        <button id="centArmar" class="cent-arm" type="button" aria-pressed="false">
+        <button id="centArmar" class="cent-arm" type="button" role="switch" aria-checked="false">
           <span class="cent-arm-icon" aria-hidden="true">◉</span>
-          <span><b id="centArmarTexto">Activar modo Centinela</b><small id="centArmarSub">Cámara y micrófono locales</small></span>
+          <span class="cent-arm-copy">
+            <span class="cent-arm-kicker">VIGILANCIA</span>
+            <b id="centArmarTexto">Activar Centinela</b>
+            <small id="centArmarSub">Un toque para vigilar con la cámara</small>
+          </span>
+          <span class="cent-switch" aria-hidden="true"><i></i></span>
         </button>
+        <div class="cent-save-row">
+          <span class="cent-save" id="centGuardado" data-estado="ok">Guardado automático en este móvil</span>
+        </div>
         <div class="cent-meta" id="centMeta">
           <span id="centStatus" role="status" aria-live="polite">Desarmado. No se está grabando.</span>
           <span id="centDeteccion">Detección: esperando armado.</span>
@@ -2312,7 +2320,6 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </div>
         <div class="cent-quick" id="centQuick">
           <button id="centProbar" class="btn ghost" type="button">Probar grabación</button>
-          <button id="centMantener" class="btn ghost" type="button">Mantener pantalla encendida</button>
           <button id="centAvisos" class="btn ghost" type="button">Activar avisos</button>
         </div>
       </div>
@@ -2341,7 +2348,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
             <label class="cent-check"><input id="centNotificar" type="checkbox"> Aviso local al detectar</label>
             <label class="cent-check"><input id="centMostrarMenu" type="checkbox" checked> Mostrar Centinela en los menús</label>
           </div>
-          <div class="cent-note"><b>Límites:</b> 1 GB por dispositivo · retención 5 días · al superar el tope se borran los clips más antiguos. <b>WhatsApp:</b> próximamente (fase 2, sin credenciales en el cliente). Si ocultas Centinela de los menús, sigue disponible en <code>?centinela=1</code>.</div>
+          <div class="cent-note"><b>Guardado automático:</b> cada clip se guarda en este móvil al detectarse; no se sube a la nube. Límite 1 GB y retención 5 días; si se llena, se borran los más antiguos. <b>WhatsApp:</b> próximamente. Si ocultas Centinela de los menús, sigue disponible en <code>?centinela=1</code>.</div>
           <button id="centBorrarTodo" class="btn ghost danger" type="button">Borrar todos los clips</button>
         </section>
 
@@ -2354,7 +2361,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </section>
       </div>
 
-      <p class="cent-limit">En web, si bloqueas la pantalla o cambias de app, Android suspende la cámara y el centinela se detiene; la UI te avisa. Para vigilancia con la pantalla apagada hace falta una app nativa. El clip empieza al detectar el evento (el navegador no permite un pre-roll fiable de 5 s); si el evento continúa, se alarga hasta 60 s.</p>
+      <p class="cent-limit">La pantalla se mantiene encendida automáticamente mientras vigila si el móvil lo permite. En web, si bloqueas la pantalla o cambias de app, Android suspende la cámara y el centinela se detiene; la UI te avisa. Para vigilancia con la pantalla apagada hace falta una app nativa. El clip empieza al detectar el evento (el navegador no permite un pre-roll fiable de 5 s); si el evento continúa, se alarga hasta 60 s.</p>
     </div>
   </section>
 
@@ -2710,6 +2717,43 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
         </div>
       </div>
 
+      <div class="panel admin-code">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow"><i></i> MAYA · CÓDIGO</span>
+            <h3>Cambios de código con revisión</h3>
+            <p class="muted">Maya lee un archivo de la web o de la app y propone un parche. Nada se publica hasta que revises el diff y lo confirmes.</p>
+          </div>
+          <span id="adminCodeMode" class="tag">Comprobando…</span>
+        </div>
+        <div class="admin-code-form">
+          <label class="admin-code-field">Archivo
+            <select id="adminCodeFile" autocomplete="off"></select>
+          </label>
+          <label class="admin-code-field">Qué quieres cambiar
+            <textarea id="adminCodeInstruction" rows="4" maxlength="2000" placeholder="Ej.: en la portada, cambia el texto del botón principal por «Diagnosticar ahora»."></textarea>
+          </label>
+          <label class="admin-code-field">Clave de publicación
+            <input id="adminCodeKey" type="password" maxlength="200" autocomplete="off" placeholder="La clave configurada en el servidor">
+          </label>
+        </div>
+        <div class="admin-code-actions">
+          <button id="adminCodePropose" class="btn primary" type="button">Pedir cambio a Maya</button>
+          <button id="adminCodeApply" class="btn ghost hidden" type="button" disabled>Aplicar en local</button>
+          <button id="adminCodePublish" class="btn ghost" type="button" disabled>Publicar en GitHub</button>
+          <button id="adminCodeDiscard" class="btn ghost" type="button" disabled>Descartar</button>
+        </div>
+        <div id="adminCodeStatus" class="form-status" role="status" aria-live="polite"></div>
+        <div id="adminCodePreview" class="admin-code-preview hidden">
+          <div class="admin-code-preview-head">
+            <strong id="adminCodeSummary"></strong>
+            <span id="adminCodeMeta" class="tag"></span>
+          </div>
+          <div id="adminCodeEdits"></div>
+        </div>
+        <p class="admin-footnote">Maya envía el archivo al proveedor de IA configurado. Publicar crea un commit en GitHub; Render despliega solo si pasan las pruebas. En producción no se escribe en el disco efímero.</p>
+      </div>
+
       <div class="panel admin-security">
         <div class="panel-head">
           <div>
@@ -2893,7 +2937,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/planes.js?v=20261113a"></script>
 <script src="/js/app.js?v=20261207c"></script>
 <script src="/js/interfaz-3d.js?v=20261207d"></script>
-<script src="/js/centinela.js?v=20261130a1"></script>
+<script src="/js/centinela.js?v=20261216a"></script>
 <script src="/js/scroll-debug.js?v=20261111a" defer></script>
 <script src="/js/lighting.js?v=20261105b"></script>
 <script src="/js/tyres.js?v=20261106a"></script>
@@ -2901,7 +2945,7 @@ Pulsa «Simular secuencia» para ver la demo o conecta el adaptador.</pre>
 <script src="/js/scan.js?v=20261122a"></script>
 <script src="/js/garage.js?v=20261122b"></script>
 <script src="/js/testigos.js?v=20261120b"></script>
-<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261205a5"></script>
+<script src="/js/forum.js?v=20261124a1"></script>  <script src="/js/admin.js?v=20261213a"></script>
 <script>
 (function () {
   // Glow interactivo: sigue el cursor en tarjetas y paneles.

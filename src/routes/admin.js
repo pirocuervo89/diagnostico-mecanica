@@ -10,6 +10,10 @@ import {
 import { getGA4Data } from '../lib/ga4_api.js';
 import { syncPaidOrdersFromStripe } from './payments.js';
 import { callAI } from '../lib/ai_provider.js';
+import {
+  codeStatus, listCodeFiles, proposeCodeChange,
+  applyCodeChange, publishCodeChange, discardCodeProposal
+} from '../lib/maya_code.js';
 
 const router = express.Router();
 const COOKIE = 'dym_forum_session';
@@ -446,6 +450,75 @@ router.patch('/tasks/:id', requireAdmin, (req, res) => {
     return res.json({ task });
   } catch (error) {
     return res.status(error.status || 400).json({ error: error.message || 'No se pudo actualizar el encargo.' });
+  }
+});
+
+// Maya Code: propone parches sobre una lista cerrada de archivos. La escritura
+// local solo existe en desarrollo; en producción se publica como commit en
+// GitHub y Render aplica el despliegue con las pruebas del Dockerfile.
+function sendCodeError(res, error) {
+  return res.status(error.status || 500).json({ error: error.message || 'No se pudo completar el cambio de código.' });
+}
+
+router.get('/code/status', requireAdmin, (_req, res) => {
+  res.json(codeStatus());
+});
+
+router.get('/code/files', requireAdmin, (_req, res) => {
+  try {
+    res.json({ items: listCodeFiles() });
+  } catch (error) {
+    sendCodeError(res, error);
+  }
+});
+
+router.post('/code/propose', requireAdmin, limited('admin-code-propose', 8, 5 * 60 * 1000), async (req, res) => {
+  try {
+    res.setTimeout?.(90_000);
+    const proposal = await proposeCodeChange({
+      path: req.body?.path,
+      instruction: req.body?.instruction,
+      userId: req.adminUser.id
+    });
+    res.status(201).json({ proposal });
+  } catch (error) {
+    sendCodeError(res, error);
+  }
+});
+
+router.post('/code/apply', requireAdmin, limited('admin-code-apply', 6, 10 * 60 * 1000), (req, res) => {
+  try {
+    const result = applyCodeChange({
+      proposalId: req.body?.proposalId,
+      userId: req.adminUser.id
+    });
+    res.json(result);
+  } catch (error) {
+    sendCodeError(res, error);
+  }
+});
+
+router.post('/code/publish', requireAdmin, limited('admin-code-publish', 4, 10 * 60 * 1000), async (req, res) => {
+  try {
+    res.setTimeout?.(60_000);
+    const result = await publishCodeChange({
+      proposalId: req.body?.proposalId,
+      userId: req.adminUser.id,
+      confirm: req.body?.confirm,
+      providedKey: req.body?.publishKey
+    });
+    res.json(result);
+  } catch (error) {
+    sendCodeError(res, error);
+  }
+});
+
+router.post('/code/discard', requireAdmin, (req, res) => {
+  try {
+    discardCodeProposal({ proposalId: req.body?.proposalId, userId: req.adminUser.id });
+    res.json({ ok: true });
+  } catch (error) {
+    sendCodeError(res, error);
   }
 });
 
